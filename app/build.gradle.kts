@@ -1,6 +1,7 @@
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
+    id("com.google.devtools.ksp")
 }
 
 android {
@@ -39,6 +40,10 @@ android {
 }
 
 dependencies {
+    val roomVersion = "2.8.3"
+    ksp("androidx.room:room-compiler:$roomVersion")
+    implementation("androidx.room:room-runtime:$roomVersion")
+    
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.appcompat)

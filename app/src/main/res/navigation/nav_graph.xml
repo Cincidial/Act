@@ -7,9 +7,9 @@
 
     <fragment
         android:id="@+id/FirstFragment"
-        android:name="com.cincidialstudios.act.FirstFragment"
-        android:label="@string/first_fragment_label"
-        tools:layout="@layout/fragment_first">
+        android:name="com.cincidialstudios.act.FragmentEditExercise"
+        android:label="@string/edit_exercise"
+        tools:layout="@layout/fragment_edit_exercise">
 
         <action
             android:id="@+id/action_FirstFragment_to_SecondFragment"
