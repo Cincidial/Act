@@ -6,17 +6,22 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverter
 import androidx.room.TypeConverters
-import java.util.Date
+import kotlinx.datetime.Instant
+import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toInstant
+import kotlinx.datetime.toLocalDateTime
+import kotlin.concurrent.Volatile
 
 class Converters {
     @TypeConverter
-    fun fromTimestamp(value: Long?): Date? {
-        return value?.let { Date(it) }
+    fun fromTimestamp(value: Long?): LocalDateTime? {
+        return value?.let { Instant.fromEpochMilliseconds(it).toLocalDateTime(TimeZone.UTC) }
     }
 
     @TypeConverter
-    fun dateToTimestamp(date: Date?): Long? {
-        return date?.time?.toLong()
+    fun dateToTimestamp(date: LocalDateTime?): Long? {
+        return date?.toInstant(TimeZone.UTC)?.toEpochMilliseconds()
     }
 }
 
@@ -26,9 +31,10 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun dao(): Dao
 
     companion object {
+        @Volatile
         private var INSTANCE: AppDatabase? = null
 
-        fun getDb(context: Context): AppDatabase {
+        fun buildDb(context: Context) {
             if (this.INSTANCE == null) {
                 synchronized(AppDatabase::class) {
                     this.INSTANCE = Room.databaseBuilder(
@@ -38,8 +44,10 @@ abstract class AppDatabase : RoomDatabase() {
                     ).build()
                 }
             }
+        }
 
-            return this.INSTANCE!!
+        fun getDao(): Dao {
+            return INSTANCE!!.dao()
         }
     }
 }
