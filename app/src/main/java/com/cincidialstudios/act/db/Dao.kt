@@ -1,9 +1,11 @@
 package com.cincidialstudios.act.db
 
 import androidx.room.Dao
+import androidx.room.Delete
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Update
 import kotlinx.datetime.LocalDateTime
 
 @Dao
@@ -13,6 +15,48 @@ interface Dao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertExercise(exercise: Exercise)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertNote(note: Note)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertTag(tag: Tag)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertLog(log: Log)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertRoutineExerciseMapping(mapping: RoutineExerciseMap)
+
+    @Update
+    suspend fun updateRoutine(routine: Routine)
+
+    @Update
+    suspend fun updateExercise(exercise: Exercise)
+
+    @Update
+    suspend fun updateNote(note: Note)
+
+    @Update
+    suspend fun updateLog(log: Log)
+
+    @Delete
+    suspend fun deleteRoutine(routine: Routine)
+
+    @Delete
+    suspend fun deleteExercise(exercise: Exercise)
+
+    @Delete
+    suspend fun deleteNote(note: Note)
+
+    @Delete
+    suspend fun deleteTag(tag: Tag)
+
+    @Delete
+    suspend fun deleteLog(log: Log)
+
+    @Delete
+    suspend fun deleteRoutineExerciseMapping(mapping: RoutineExerciseMap)
 
     @Query(""" 
         SELECT Routine.*, Tag.*
@@ -29,10 +73,39 @@ interface Dao {
         val date: LocalDateTime?
     )
     @Query(""" 
-        SELECT Exercise.id, Exercise.name, Tag.tag, Log.date
+        SELECT Exercise.id, Exercise.name, Tag.tag, MAX(Log.date) AS date
         FROM Exercise
         LEFT JOIN Tag ON Tag.exerciseId = Exercise.id
         LEFT JOIN Log ON Log.exerciseId = Exercise.id
+        GROUP BY Exercise.id, Exercise.name, Tag.tag
     """)
     suspend fun getAllExercisesWithTagsAndLastDate() : List<GetAllExercisesWithTagsAndLastDateResult>
+
+    @Query(""" 
+        SELECT Exercise.*
+        FROM Exercise
+        WHERE Exercise.id = :id
+    """)
+    suspend fun getExercise(id: Int) : Exercise
+
+    @Query(""" 
+        SELECT Tag.*
+        FROM Tag
+        WHERE Tag.exerciseId = :exerciseId
+    """)
+    suspend fun getExerciseTags(exerciseId: Int) : List<Tag>
+
+    @Query(""" 
+        SELECT Log.*
+        FROM Log
+        WHERE Log.exerciseId = :exerciseId
+    """)
+    suspend fun getExerciseLogs(exerciseId: Int) : List<Log>
+
+    @Query(""" 
+        SELECT Note.*
+        FROM Note
+        WHERE Note.exerciseId = :exerciseId
+    """)
+    suspend fun getExerciseNotes(exerciseId: Int) : List<Note>
 }

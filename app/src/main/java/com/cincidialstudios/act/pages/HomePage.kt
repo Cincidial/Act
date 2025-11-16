@@ -9,22 +9,15 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.wrapContentSize
-import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -35,26 +28,22 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.vectorResource
-import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
 import com.cincidialstudios.act.R
 import com.cincidialstudios.act.asFormattedString
+import com.cincidialstudios.act.controls.NewStringItemDialog
 import com.cincidialstudios.act.db.AppDatabase
+import com.cincidialstudios.act.db.Dao
 import com.cincidialstudios.act.db.Exercise
 import com.cincidialstudios.act.db.Routine
 import com.cincidialstudios.act.db.Tag
 import com.cincidialstudios.act.utcNow
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.android.awaitFrame
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 
@@ -66,14 +55,16 @@ private enum class HomeTabs(val label: String, val icon: Int) {
 }
 
 @Composable
-fun HomePage() {
+fun HomePage(onNavigateToExercise: (id: Int) -> Unit) {
     val scope = rememberCoroutineScope()
     var currentTab by rememberSaveable { mutableStateOf(HomeTabs.ROUTINES) }
     val showNewItemDialog = remember { mutableStateOf(false) }
     val routines = remember { mutableStateOf(mapOf<Routine, List<Tag>>()) }
+    val exercises = remember { mutableStateOf(listOf<Dao.GetAllExercisesWithTagsAndLastDateResult>()) }
 
     LaunchedEffect(Unit) {
         routines.value = AppDatabase.getDao().getAllRoutinesWithExerciseTags()
+        exercises.value = AppDatabase.getDao().getAllExercisesWithTagsAndLastDate()
     }
 
     NavigationSuiteScaffold(navigationSuiteItems = {
@@ -96,11 +87,11 @@ fun HomePage() {
         ) { innerPadding ->
             when (currentTab) {
                 HomeTabs.ROUTINES -> Routines(routines, Modifier.padding(innerPadding))
-                HomeTabs.EXERCISES -> {}
+                HomeTabs.EXERCISES -> Exercises(exercises, onNavigateToExercise, Modifier.padding(innerPadding))
             }
 
             if (showNewItemDialog.value) {
-                NewItemDialog(currentTab.label, { showNewItemDialog.value = false }) {
+                NewStringItemDialog(currentTab.label, { showNewItemDialog.value = false }) {
                     showNewItemDialog.value = false
 
                     if (!it.isEmpty()) {
@@ -110,7 +101,10 @@ fun HomePage() {
                                     AppDatabase.getDao().insertRoutine(Routine(0, it, "", utcNow()))
                                     routines.value = AppDatabase.getDao().getAllRoutinesWithExerciseTags()
                                 }
-                                HomeTabs.EXERCISES -> AppDatabase.getDao().insertExercise(Exercise(0, it))
+                                HomeTabs.EXERCISES -> {
+                                    AppDatabase.getDao().insertExercise(Exercise(0, it))
+                                    exercises.value = AppDatabase.getDao().getAllExercisesWithTagsAndLastDate()
+                                }
                             }
                         }
                     }
@@ -122,8 +116,10 @@ fun HomePage() {
 
 @Composable
 private fun Routines(routines: MutableState<Map<Routine, List<Tag>>>, modifier: Modifier) {
+    val data = routines.value.toList().sortedByDescending { (routine, _) -> routine.lastCompleteDate }
+
     Column(modifier = modifier.fillMaxHeight().verticalScroll(rememberScrollState())) {
-        for (pair in routines.value.toList().sortedByDescending { (routine, _) -> routine.lastCompleteDate }) {
+        for (pair in data) {
             Card(modifier = Modifier.wrapContentSize().padding(3.dp), shape = RoundedCornerShape(16.dp)) {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     Row(modifier = Modifier.fillMaxWidth().padding(7.dp), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -131,9 +127,9 @@ private fun Routines(routines: MutableState<Map<Routine, List<Tag>>>, modifier: 
                         Text(pair.first.lastCompleteDate.asFormattedString(), fontSize = 20.sp)
                     }
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-                        for (tag in pair.second) {
+                        for (tag in pair.second.map { it.tag }.distinct()) {
                             Card(modifier = Modifier.wrapContentSize().padding(3.dp).background(color = Color.Yellow), shape = RoundedCornerShape(16.dp)) {
-                                Text(tag.tag)
+                                Text(tag)
                             }
                         }
                     }
@@ -144,34 +140,32 @@ private fun Routines(routines: MutableState<Map<Routine, List<Tag>>>, modifier: 
 }
 
 @Composable
-private fun NewItemDialog(title: String, onDismissRequest: () -> Unit, onConfirmation: (name: String) -> Unit) {
-    val input = rememberTextFieldState()
-    val focusRequester = remember { FocusRequester() }
+private fun Exercises(routines: MutableState<List<Dao.GetAllExercisesWithTagsAndLastDateResult>>, onNavigateToExercise: (id: Int) -> Unit, modifier: Modifier) {
+    val data = routines.value
+        .sortedByDescending { it.date }
+        .groupBy { it.id }
+        .map { (_, value) -> Pair(
+            value[0],
+            value.filter { it.tag != null }.map { it.tag!! }.distinct()
+        ) }
 
-    Dialog(onDismissRequest = { onDismissRequest() }) {
-        Card(modifier = Modifier.wrapContentHeight().wrapContentWidth(), shape = RoundedCornerShape(16.dp)) {
-            Column(
-                modifier = Modifier.wrapContentWidth(),
-                verticalArrangement = Arrangement.Center,
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Text(text = "Add a New $title", fontSize = 21.sp, modifier = Modifier.padding(5.dp))
-                OutlinedTextField(
-                    state = input,
-                    label = { Text("Name") },
-                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
-                    modifier = Modifier.focusRequester(focusRequester)
-                )
-                Row(modifier = Modifier.fillMaxWidth().padding(7.dp), horizontalArrangement = Arrangement.SpaceAround) {
-                    TextButton(onClick = { onDismissRequest() }) { Text("Cancel", color = Color.Red) }
-                    Button(onClick = { onConfirmation(input.text.toString()) }) { Text("Add") }
+    Column(modifier = modifier.fillMaxHeight().verticalScroll(rememberScrollState())) {
+        for (pair in data) {
+            Card(modifier = Modifier.wrapContentSize().padding(3.dp), shape = RoundedCornerShape(16.dp), onClick = { onNavigateToExercise(pair.first.id) }) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Row(modifier = Modifier.fillMaxWidth().padding(7.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text(pair.first.name, fontSize = 22.sp)
+                        Text(pair.first.date?.asFormattedString() ?: "Never", fontSize = 20.sp)
+                    }
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                        for (tag in pair.second) {
+                            Card(modifier = Modifier.wrapContentSize().padding(3.dp).background(color = Color.Yellow), shape = RoundedCornerShape(16.dp)) {
+                                Text(tag)
+                            }
+                        }
+                    }
                 }
             }
         }
-    }
-
-    LaunchedEffect(Unit) {
-        awaitFrame()
-        focusRequester.requestFocus()
     }
 }

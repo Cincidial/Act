@@ -8,7 +8,10 @@ import androidx.compose.runtime.Composable
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.toRoute
 import com.cincidialstudios.act.db.AppDatabase
+import com.cincidialstudios.act.pages.ExercisePage
+import com.cincidialstudios.act.pages.ExercisePageData
 import com.cincidialstudios.act.pages.Home
 import com.cincidialstudios.act.pages.HomePage
 import com.cincidialstudios.act.ui.theme.ActTheme
@@ -31,6 +34,7 @@ class MainActivity : ComponentActivity() {
 fun ActApp() {
     val navController = rememberNavController()
     NavHost(navController = navController, startDestination = Home) {
-        composable<Home> { HomePage() }
+        composable<Home> { HomePage(onNavigateToExercise = { id -> navController.navigate(route = ExercisePageData(id)) }) }
+        composable<ExercisePageData> { x -> ExercisePage(x.toRoute()) }
     }
 }
