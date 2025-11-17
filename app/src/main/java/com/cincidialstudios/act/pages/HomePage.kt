@@ -36,7 +36,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.cincidialstudios.act.R
 import com.cincidialstudios.act.asFormattedString
-import com.cincidialstudios.act.controls.NewStringItemDialog
+import com.cincidialstudios.act.controls.StringItemDialog
 import com.cincidialstudios.act.db.AppDatabase
 import com.cincidialstudios.act.db.Dao
 import com.cincidialstudios.act.db.Exercise
@@ -91,7 +91,7 @@ fun HomePage(onNavigateToExercise: (id: Int) -> Unit) {
             }
 
             if (showNewItemDialog.value) {
-                NewStringItemDialog(currentTab.label, { showNewItemDialog.value = false }) {
+                StringItemDialog(currentTab.label, "", { showNewItemDialog.value = false }) {
                     showNewItemDialog.value = false
 
                     if (!it.isEmpty()) {

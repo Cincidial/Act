@@ -30,8 +30,8 @@ import androidx.compose.ui.window.Dialog
 import kotlinx.coroutines.android.awaitFrame
 
 @Composable
-fun NewStringItemDialog(title: String, onDismissRequest: () -> Unit, onConfirmation: (name: String) -> Unit) {
-    val input = rememberTextFieldState()
+fun StringItemDialog(title: String, initialValue: String, onDismissRequest: () -> Unit, onConfirmation: (name: String) -> Unit) {
+    val input = rememberTextFieldState(initialValue)
     val focusRequester = remember { FocusRequester() }
 
     Dialog(onDismissRequest = { onDismissRequest() }) {
@@ -41,7 +41,7 @@ fun NewStringItemDialog(title: String, onDismissRequest: () -> Unit, onConfirmat
                 verticalArrangement = Arrangement.Center,
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Text(text = "Add a New $title", fontSize = 21.sp, modifier = Modifier.padding(5.dp))
+                Text(text = "Add/Edit $title", fontSize = 21.sp, modifier = Modifier.padding(5.dp))
                 OutlinedTextField(
                     state = input,
                     label = { Text("Value") },
@@ -50,7 +50,7 @@ fun NewStringItemDialog(title: String, onDismissRequest: () -> Unit, onConfirmat
                 )
                 Row(modifier = Modifier.fillMaxWidth().padding(7.dp), horizontalArrangement = Arrangement.SpaceAround) {
                     TextButton(onClick = { onDismissRequest() }) { Text("Cancel", color = Color.Red) }
-                    Button(onClick = { onConfirmation(input.text.toString()) }) { Text("Add") }
+                    Button(onClick = { onConfirmation(input.text.toString()) }) { Text("Save") }
                 }
             }
         }
