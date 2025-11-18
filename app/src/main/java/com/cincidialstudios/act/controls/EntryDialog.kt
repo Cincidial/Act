@@ -23,29 +23,24 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import kotlinx.coroutines.android.awaitFrame
 
 @Composable
-fun StringItemDialog(title: String, initialValue: String, onDismissRequest: () -> Unit, onConfirmation: (name: String) -> Unit) {
+fun EntryDialog(title: String, initialValue: String, keyboard: KeyboardOptions, onDismissRequest: () -> Unit, onConfirmation: (value: String) -> Unit) {
     val input = rememberTextFieldState(initialValue)
     val focusRequester = remember { FocusRequester() }
 
     Dialog(onDismissRequest = { onDismissRequest() }) {
         Card(modifier = Modifier.wrapContentHeight().wrapContentWidth(), shape = RoundedCornerShape(16.dp)) {
-            Column(
-                modifier = Modifier.wrapContentWidth(),
-                verticalArrangement = Arrangement.Center,
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Text(text = "Add/Edit $title", fontSize = 21.sp, modifier = Modifier.padding(5.dp))
+            Column(modifier = Modifier.wrapContentWidth(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(text = title, fontSize = 21.sp, modifier = Modifier.padding(5.dp))
                 OutlinedTextField(
                     state = input,
                     label = { Text("Value") },
-                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
+                    keyboardOptions = keyboard,
                     modifier = Modifier.focusRequester(focusRequester)
                 )
                 Row(modifier = Modifier.fillMaxWidth().padding(7.dp), horizontalArrangement = Arrangement.SpaceAround) {

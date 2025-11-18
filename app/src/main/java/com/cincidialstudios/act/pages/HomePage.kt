@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
 import androidx.compose.material3.FloatingActionButton
@@ -32,11 +33,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.vectorResource
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.cincidialstudios.act.R
 import com.cincidialstudios.act.asFormattedString
-import com.cincidialstudios.act.controls.StringItemDialog
+import com.cincidialstudios.act.controls.EntryDialog
 import com.cincidialstudios.act.db.AppDatabase
 import com.cincidialstudios.act.db.Dao
 import com.cincidialstudios.act.db.Exercise
@@ -91,7 +93,7 @@ fun HomePage(onNavigateToExercise: (id: Int) -> Unit) {
             }
 
             if (showNewItemDialog.value) {
-                StringItemDialog(currentTab.label, "", { showNewItemDialog.value = false }) {
+                EntryDialog("Add ${currentTab.label}", "", KeyboardOptions(capitalization = KeyboardCapitalization.Words), { showNewItemDialog.value = false }) {
                     showNewItemDialog.value = false
 
                     if (!it.isEmpty()) {

@@ -1,18 +1,19 @@
 package com.cincidialstudios.act.pages
 
-import androidx.compose.foundation.focusable
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.wrapContentSize
-import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -24,11 +25,8 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LocalTextStyle
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
 import androidx.compose.runtime.Composable
@@ -51,10 +49,9 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
 import com.cincidialstudios.act.R
 import com.cincidialstudios.act.asFormattedString
-import com.cincidialstudios.act.controls.StringItemDialog
+import com.cincidialstudios.act.controls.EntryDialog
 import com.cincidialstudios.act.db.AppDatabase
 import com.cincidialstudios.act.db.Log
 import com.cincidialstudios.act.db.Note
@@ -71,6 +68,14 @@ private enum class ExerciseTabs(val label: String, val icon: Int) {
     LOGS("Logs", R.drawable.log),
     TAGS("Tags", R.drawable.tag),
     NOTES("Notes", R.drawable.note),
+}
+
+private enum class ExerciseLogData(val label: String, val keyboard: KeyboardType, val getter: (log: Log) -> String, val setter: (log: Log, value: String) -> Log) {
+    SETS("Sets", KeyboardType.Number, { it.sets.toString() }, { log, value -> log.copy(sets = value.toInt()) }),
+    REPS("Reps", KeyboardType.Number, { it.reps.toString() }, { log, value -> log.copy(reps = value.toInt()) }),
+    WEIGHT("Lbs", KeyboardType.Number, { it.weight.toString() }, { log, value -> log.copy(weight = value.toFloat()) }),
+    SECONDS("Sec", KeyboardType.Number, { it.seconds.toString() }, { log, value -> log.copy(seconds = value.toInt()) }),
+    NOTE("Note", KeyboardType.Text, { it.note }, { log, value -> log.copy(note = value) }),
 }
 
 @Composable
@@ -127,16 +132,16 @@ fun ExercisePage(data: ExercisePageData) {
                 if (showNewItemDialog.value) {
                     when (currentTab) {
                         ExerciseTabs.LOGS -> {
-                            LogDialog(Log(0, data.id, utcNow(), 0, 0, 0f, 0, ""), { showNewItemDialog.value = false }) {
-                                showNewItemDialog.value = false
+                            showNewItemDialog.value = false
+                            LaunchedEffect(Unit) {
                                 scope.launch(Dispatchers.IO) {
-                                    AppDatabase.getDao().insertLog(it)
+                                    AppDatabase.getDao().insertLog(Log(0, data.id, utcNow(), 0, 0, 0f, 0, ""))
                                     logs.value = AppDatabase.getDao().getExerciseLogs(data.id)
                                 }
                             }
                         }
                         ExerciseTabs.TAGS, ExerciseTabs.NOTES -> {
-                            StringItemDialog(currentTab.label, "", { showNewItemDialog.value = false }) {
+                            EntryDialog("Add ${currentTab.label}", "", KeyboardOptions(capitalization = KeyboardCapitalization.Words), { showNewItemDialog.value = false }) {
                                 showNewItemDialog.value = false
 
                                 if (!it.isEmpty()) {
@@ -165,21 +170,26 @@ fun ExercisePage(data: ExercisePageData) {
 
 @Composable
 private fun ExerciseLogs(logs: MutableState<List<Log>>, scope: CoroutineScope) {
-    val showEditLogDialog = remember { mutableStateOf<Log?>(null) }
-
+    val showEditLogDialog = remember { mutableStateOf<Pair<ExerciseLogData, Log>?>(null) }
     if (showEditLogDialog.value != null) {
-        LogDialog(showEditLogDialog.value!!, { showEditLogDialog.value = null }) {
-            showEditLogDialog.value = null
+        EntryDialog(
+            "Edit ${showEditLogDialog.value!!.first.label}",
+            showEditLogDialog.value!!.first.getter(showEditLogDialog.value!!.second),
+            KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, keyboardType = showEditLogDialog.value!!.first.keyboard),
+            { showEditLogDialog.value = null }
+        ) {
             scope.launch(Dispatchers.IO) {
-                AppDatabase.getDao().updateLog(it)
-                logs.value = AppDatabase.getDao().getExerciseLogs(it.exerciseId)
+                AppDatabase.getDao().updateLog(showEditLogDialog.value!!.first.setter(showEditLogDialog.value!!.second, it))
+                logs.value = AppDatabase.getDao().getExerciseLogs(showEditLogDialog.value!!.second.exerciseId)
+
+                showEditLogDialog.value = null
             }
         }
     }
 
     Column(modifier = Modifier.fillMaxHeight().verticalScroll(rememberScrollState())) {
         for (log in logs.value.sortedByDescending { it.date }) {
-            Card(modifier = Modifier.wrapContentSize().padding(3.dp), shape = RoundedCornerShape(16.dp), onClick = { showEditLogDialog.value = log }) {
+            Card(modifier = Modifier.wrapContentSize().padding(3.dp), shape = RoundedCornerShape(16.dp)) {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     Row(modifier = Modifier.fillMaxWidth().padding(7.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                         Text(log.date.asFormattedString(), fontSize = 22.sp)
@@ -189,40 +199,38 @@ private fun ExerciseLogs(logs: MutableState<List<Log>>, scope: CoroutineScope) {
                         }}) { Icon(ImageVector.vectorResource(R.drawable.delete_row), "Delete") }
                     }
                     Row(modifier = Modifier.fillMaxWidth().padding(7.dp), horizontalArrangement = Arrangement.SpaceAround) {
-                        OutlinedTextField(
-                            state = rememberTextFieldState(log.sets.toString()),
-                            label = { Text("Sets") },
-                            readOnly = true,
-                            textStyle = LocalTextStyle.current.copy(textAlign = TextAlign.Center),
-                            modifier = Modifier.width(85.dp).padding(horizontal = 2.dp).focusable(false)
-                        )
-                        OutlinedTextField(
-                            state = rememberTextFieldState(log.reps.toString()),
-                            label = { Text("Reps") },
-                            readOnly = true,
-                            textStyle = LocalTextStyle.current.copy(textAlign = TextAlign.Center),
-                            modifier = Modifier.width(85.dp).padding(horizontal = 2.dp).focusable(false)
-                        )
-                        OutlinedTextField(
-                            state = rememberTextFieldState(log.weight.toString()),
-                            label = { Text("Lbs") },
-                            readOnly = true,
-                            textStyle = LocalTextStyle.current.copy(textAlign = TextAlign.Center),
-                            modifier = Modifier.width(85.dp).padding(horizontal = 2.dp).focusable(false)
-                        )
-                        OutlinedTextField(
-                            state = rememberTextFieldState(log.seconds.toString()),
-                            label = { Text("Sec") },
-                            readOnly = true,
-                            textStyle = LocalTextStyle.current.copy(textAlign = TextAlign.Center),
-                            modifier = Modifier.width(85.dp).padding(horizontal = 2.dp).focusable(false)
-                        )
+                        ExerciseLogData.entries.filter { it != ExerciseLogData.NOTE }.forEach { type ->
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text(type.label)
+                                Text(
+                                    text = type.getter(log),
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier
+                                        .width(85.dp)
+                                        .height(40.dp)
+                                        .padding(horizontal = 2.dp)
+                                        .border(1.dp, Color.LightGray)
+                                        .wrapContentHeight(align = Alignment.CenterVertically)
+                                        .clickable {
+                                            showEditLogDialog.value = Pair(type, log)
+                                        },
+                                )
+                            }
+                        }
                     }
-                    OutlinedTextField(
-                        state = rememberTextFieldState(log.note),
-                        label = { Text("Note") },
-                        readOnly = true,
-                        modifier = Modifier.fillMaxWidth().padding(start = 3.dp, end = 3.dp, bottom = 10.dp).focusable(false)
+                    Text(
+                        text = ExerciseLogData.NOTE.getter(log).ifEmpty { ExerciseLogData.NOTE.label },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 10.dp)
+                            .padding(bottom = 10.dp)
+                            .height(40.dp)
+                            .border(1.dp, Color.LightGray)
+                            .wrapContentHeight(align = Alignment.CenterVertically)
+                            .padding(horizontal = 5.dp)
+                            .clickable {
+                                showEditLogDialog.value = Pair(ExerciseLogData.NOTE, log)
+                            },
                     )
                 }
             }
@@ -264,76 +272,6 @@ private fun ExerciseNotes(notes: MutableState<List<Note>>) {
                             notes.value = AppDatabase.getDao().getExerciseNotes(note.exerciseId)
                         }}) { Icon(ImageVector.vectorResource(R.drawable.delete_row), "Delete") }
                     }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-fun LogDialog(log: Log, onDismissRequest: () -> Unit, onConfirmation: (log: Log) -> Unit) {
-    val setsInput = rememberTextFieldState(log.sets.toString())
-    val repsInput = rememberTextFieldState(log.reps.toString())
-    val weightInput = rememberTextFieldState(log.weight.toString())
-    val secondsInput = rememberTextFieldState(log.seconds.toString())
-    val noteInput = rememberTextFieldState(log.note)
-
-    Dialog(onDismissRequest = { onDismissRequest() }) {
-        Card(modifier = Modifier.wrapContentHeight().wrapContentWidth(), shape = RoundedCornerShape(16.dp)) {
-            Column(
-                modifier = Modifier.wrapContentWidth(),
-                verticalArrangement = Arrangement.Center,
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Text(text = "Add/Edit Log", fontSize = 21.sp, modifier = Modifier.padding(5.dp))
-                Row(modifier = Modifier.fillMaxWidth().padding(7.dp), horizontalArrangement = Arrangement.SpaceAround) {
-                    OutlinedTextField(
-                        state = setsInput,
-                        label = { Text("Sets") },
-                        textStyle = LocalTextStyle.current.copy(textAlign = TextAlign.Center),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        modifier = Modifier.width(75.dp).padding(horizontal = 2.dp)
-                    )
-                    OutlinedTextField(
-                        state = repsInput,
-                        label = { Text("Reps") },
-                        textStyle = LocalTextStyle.current.copy(textAlign = TextAlign.Center),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        modifier = Modifier.width(75.dp).padding(horizontal = 2.dp)
-                    )
-                    OutlinedTextField(
-                        state = weightInput,
-                        label = { Text("Lbs") },
-                        textStyle = LocalTextStyle.current.copy(textAlign = TextAlign.Center),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        modifier = Modifier.width(75.dp).padding(horizontal = 2.dp)
-                    )
-                    OutlinedTextField(
-                        state = secondsInput,
-                        label = { Text("Sec") },
-                        textStyle = LocalTextStyle.current.copy(textAlign = TextAlign.Center),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        modifier = Modifier.width(75.dp).padding(horizontal = 2.dp)
-                    )
-                }
-                OutlinedTextField(
-                    state = noteInput,
-                    label = { Text("Note") },
-                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 5.dp)
-                )
-                Row(modifier = Modifier.fillMaxWidth().padding(7.dp), horizontalArrangement = Arrangement.SpaceAround) {
-                    TextButton(onClick = { onDismissRequest() }) { Text("Cancel", color = Color.Red) }
-                    Button(onClick = { onConfirmation(Log(
-                        log.id,
-                        log.exerciseId,
-                        log.date,
-                        setsInput.text.toString().toInt(),
-                        repsInput.text.toString().toInt(),
-                        weightInput.text.toString().toFloat(),
-                        secondsInput.text.toString().toInt(),
-                        noteInput.text.toString()
-                    )) }) { Text("Save") }
                 }
             }
         }
