@@ -61,6 +61,9 @@ interface Dao {
     @Delete
     suspend fun deleteRoutineExerciseMapping(mapping: RoutineExerciseMap)
 
+    @Query("SELECT DISTINCT Tag.tag FROM Tag")
+    suspend fun getAllTags() : List<String>
+
     @Query(""" 
         SELECT Routine.*, Tag.*
         FROM Routine

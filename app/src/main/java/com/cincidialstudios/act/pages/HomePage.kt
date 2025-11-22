@@ -1,8 +1,8 @@
 package com.cincidialstudios.act.pages
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -15,6 +15,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
@@ -24,13 +25,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -54,6 +56,7 @@ import kotlinx.serialization.Serializable
 private enum class HomeTabs(val label: String, val icon: Int) {
     ROUTINES("Routine", R.drawable.routine),
     EXERCISES("Exercise", R.drawable.exercise),
+    TAGS("Filter", R.drawable.tag)
 }
 
 @Composable
@@ -63,10 +66,13 @@ fun HomePage(onNavigateToExercise: (id: Int) -> Unit) {
     val showNewItemDialog = remember { mutableStateOf(false) }
     val routines = remember { mutableStateOf(mapOf<Routine, List<Tag>>()) }
     val exercises = remember { mutableStateOf(listOf<Dao.GetAllExercisesWithTagsAndLastDateResult>()) }
+    val tags = remember { mutableStateListOf<Pair<String, Boolean>>() }
+    val selectedTags = tags.filter { it.second }.map { it.first }.distinct().toHashSet()
 
     LaunchedEffect(Unit) {
         routines.value = AppDatabase.getDao().getAllRoutinesWithExerciseTags()
         exercises.value = AppDatabase.getDao().getAllExercisesWithTagsAndLastDate()
+        tags.addAll(AppDatabase.getDao().getAllTags().map { Pair(it, false) })
     }
 
     NavigationSuiteScaffold(navigationSuiteItems = {
@@ -82,14 +88,17 @@ fun HomePage(onNavigateToExercise: (id: Int) -> Unit) {
     ) {
         Scaffold(modifier = Modifier.fillMaxSize(),
             floatingActionButton = {
-                FloatingActionButton(modifier = Modifier.size(50.dp), onClick = { showNewItemDialog.value = true }) {
-                    Icon(ImageVector.vectorResource(R.drawable.float_add), "New")
+                if (currentTab != HomeTabs.TAGS) {
+                    FloatingActionButton(modifier = Modifier.size(50.dp), onClick = { showNewItemDialog.value = true }) {
+                        Icon(ImageVector.vectorResource(R.drawable.float_add), "New")
+                    }
                 }
             }
         ) { innerPadding ->
             when (currentTab) {
-                HomeTabs.ROUTINES -> Routines(routines, Modifier.padding(innerPadding))
-                HomeTabs.EXERCISES -> Exercises(exercises, onNavigateToExercise, Modifier.padding(innerPadding))
+                HomeTabs.ROUTINES -> Routines(routines, selectedTags, Modifier.padding(innerPadding))
+                HomeTabs.EXERCISES -> Exercises(exercises, selectedTags, onNavigateToExercise, Modifier.padding(innerPadding))
+                HomeTabs.TAGS -> Filtering(tags, Modifier.padding(innerPadding))
             }
 
             if (showNewItemDialog.value) {
@@ -107,6 +116,7 @@ fun HomePage(onNavigateToExercise: (id: Int) -> Unit) {
                                     AppDatabase.getDao().insertExercise(Exercise(0, it))
                                     exercises.value = AppDatabase.getDao().getAllExercisesWithTagsAndLastDate()
                                 }
+                                HomeTabs.TAGS -> {}
                             }
                         }
                     }
@@ -117,22 +127,20 @@ fun HomePage(onNavigateToExercise: (id: Int) -> Unit) {
 }
 
 @Composable
-private fun Routines(routines: MutableState<Map<Routine, List<Tag>>>, modifier: Modifier) {
+private fun Routines(routines: MutableState<Map<Routine, List<Tag>>>, selectedTags: HashSet<String>, modifier: Modifier) {
     val data = routines.value.toList().sortedByDescending { (routine, _) -> routine.lastCompleteDate }
 
     Column(modifier = modifier.fillMaxHeight().verticalScroll(rememberScrollState())) {
-        for (pair in data) {
+        for (pair in data.filter { pair -> selectedTags.isEmpty() || pair.second.any { it.tag in selectedTags } }) {
             Card(modifier = Modifier.wrapContentSize().padding(3.dp), shape = RoundedCornerShape(16.dp)) {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     Row(modifier = Modifier.fillMaxWidth().padding(7.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                         Text(pair.first.name, fontSize = 22.sp)
                         Text(pair.first.lastCompleteDate.asFormattedString(), fontSize = 20.sp)
                     }
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                    FlowRow(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
                         for (tag in pair.second.map { it.tag }.distinct()) {
-                            Card(modifier = Modifier.wrapContentSize().padding(3.dp).background(color = Color.Yellow), shape = RoundedCornerShape(16.dp)) {
-                                Text(tag)
-                            }
+                            FilterChip(enabled = false, selected = tag in selectedTags, onClick = {}, label = { Text(tag) })
                         }
                     }
                 }
@@ -142,7 +150,7 @@ private fun Routines(routines: MutableState<Map<Routine, List<Tag>>>, modifier: 
 }
 
 @Composable
-private fun Exercises(routines: MutableState<List<Dao.GetAllExercisesWithTagsAndLastDateResult>>, onNavigateToExercise: (id: Int) -> Unit, modifier: Modifier) {
+private fun Exercises(routines: MutableState<List<Dao.GetAllExercisesWithTagsAndLastDateResult>>, selectedTags: HashSet<String>, onNavigateToExercise: (id: Int) -> Unit, modifier: Modifier) {
     val data = routines.value
         .sortedByDescending { it.date }
         .groupBy { it.id }
@@ -152,22 +160,33 @@ private fun Exercises(routines: MutableState<List<Dao.GetAllExercisesWithTagsAnd
         ) }
 
     Column(modifier = modifier.fillMaxHeight().verticalScroll(rememberScrollState())) {
-        for (pair in data) {
+        for (pair in data.filter { pair -> selectedTags.isEmpty() || pair.second.any { it in selectedTags } }) {
             Card(modifier = Modifier.wrapContentSize().padding(3.dp), shape = RoundedCornerShape(16.dp), onClick = { onNavigateToExercise(pair.first.id) }) {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     Row(modifier = Modifier.fillMaxWidth().padding(7.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                         Text(pair.first.name, fontSize = 22.sp)
                         Text(pair.first.date?.asFormattedString() ?: "Never", fontSize = 20.sp)
                     }
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                    FlowRow(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
                         for (tag in pair.second) {
-                            Card(modifier = Modifier.wrapContentSize().padding(3.dp).background(color = Color.Yellow), shape = RoundedCornerShape(16.dp)) {
-                                Text(tag)
-                            }
+                            FilterChip(enabled = false, selected = tag in selectedTags, onClick = {}, label = { Text(tag) })
                         }
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun Filtering(tags: SnapshotStateList<Pair<String, Boolean>>, modifier: Modifier) {
+    FlowRow(modifier = modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
+        tags.forEachIndexed { i, pair ->
+            FilterChip(
+                selected = pair.second,
+                onClick = { tags[i] = pair.copy(second = !pair.second) },
+                label = { Text(pair.first, fontSize = 20.sp) }
+            )
         }
     }
 }
