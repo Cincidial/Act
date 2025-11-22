@@ -38,6 +38,9 @@ interface Dao {
     suspend fun updateNote(note: Note)
 
     @Update
+    suspend fun updateTag(tag: Tag)
+
+    @Update
     suspend fun updateLog(log: Log)
 
     @Delete

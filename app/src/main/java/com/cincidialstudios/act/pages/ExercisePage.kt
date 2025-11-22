@@ -17,8 +17,6 @@ import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.text.input.rememberTextFieldState
-import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -27,7 +25,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextField
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -43,7 +40,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.vectorResource
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -53,6 +49,7 @@ import com.cincidialstudios.act.R
 import com.cincidialstudios.act.asFormattedString
 import com.cincidialstudios.act.controls.EntryDialog
 import com.cincidialstudios.act.db.AppDatabase
+import com.cincidialstudios.act.db.Exercise
 import com.cincidialstudios.act.db.Log
 import com.cincidialstudios.act.db.Note
 import com.cincidialstudios.act.db.Tag
@@ -82,14 +79,15 @@ private enum class ExerciseLogData(val label: String, val keyboard: KeyboardType
 fun ExercisePage(data: ExercisePageData) {
     val scope = rememberCoroutineScope()
     var currentTab by rememberSaveable { mutableStateOf(ExerciseTabs.LOGS) }
+    val showEditNameDialog = remember { mutableStateOf(false) }
     val showNewItemDialog = remember { mutableStateOf(false) }
-    val name = rememberTextFieldState()
+    val exercise = remember { mutableStateOf(Exercise(0, "Loading")) }
     val tags = remember { mutableStateOf(listOf<Tag>()) }
     val logs = remember { mutableStateOf(listOf<Log>()) }
     val notes = remember { mutableStateOf(listOf<Note>()) }
 
     LaunchedEffect(Unit) {
-        name.setTextAndPlaceCursorAtEnd(AppDatabase.getDao().getExercise(data.id).name)
+        exercise.value = AppDatabase.getDao().getExercise(data.id)
         tags.value = AppDatabase.getDao().getExerciseTags(data.id)
         logs.value = AppDatabase.getDao().getExerciseLogs(data.id)
         notes.value = AppDatabase.getDao().getExerciseNotes(data.id)
@@ -114,19 +112,28 @@ fun ExercisePage(data: ExercisePageData) {
             }
         ) { innerPadding ->
             Column(Modifier.padding(innerPadding)) {
-                TextField(
-                    state = name,
-                    label = { Text("Exercise Name") },
-                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
-                    textStyle = TextStyle.Default.copy(fontSize = 28.sp),
-                    modifier = Modifier.fillMaxWidth()
-                )
+                Text(exercise.value.name, fontSize = 26.sp, modifier = Modifier.fillMaxWidth().clickable { showEditNameDialog.value = true })
                 HorizontalDivider()
+
+                if (showEditNameDialog.value) {
+                    EntryDialog(
+                        "Edit Name",
+                        exercise.value.name,
+                        KeyboardOptions(capitalization = KeyboardCapitalization.Words),
+                        { showEditNameDialog.value = false }
+                    ) {
+                        scope.launch(Dispatchers.IO) {
+                            exercise.value = exercise.value.copy(name = it)
+                            AppDatabase.getDao().updateExercise(exercise.value)
+                            showEditNameDialog.value = false
+                        }
+                    }
+                }
 
                 when (currentTab) {
                     ExerciseTabs.LOGS -> ExerciseLogs(logs, scope)
-                    ExerciseTabs.TAGS -> ExerciseTags(tags)
-                    ExerciseTabs.NOTES -> ExerciseNotes(notes)
+                    ExerciseTabs.TAGS -> ExerciseTags(tags, scope)
+                    ExerciseTabs.NOTES -> ExerciseNotes(notes, scope)
                 }
 
                 if (showNewItemDialog.value) {
@@ -196,7 +203,7 @@ private fun ExerciseLogs(logs: MutableState<List<Log>>, scope: CoroutineScope) {
                         Button({ scope.launch(Dispatchers.IO) {
                             AppDatabase.getDao().deleteLog(log)
                             logs.value = AppDatabase.getDao().getExerciseLogs(log.exerciseId)
-                        }}) { Icon(ImageVector.vectorResource(R.drawable.delete_row), "Delete") }
+                        }}) { Icon(ImageVector.vectorResource(R.drawable.delete_row), "Delete Log") }
                     }
                     Row(modifier = Modifier.fillMaxWidth().padding(7.dp), horizontalArrangement = Arrangement.SpaceAround) {
                         ExerciseLogData.entries.filter { it != ExerciseLogData.NOTE }.forEach { type ->
@@ -239,18 +246,33 @@ private fun ExerciseLogs(logs: MutableState<List<Log>>, scope: CoroutineScope) {
 }
 
 @Composable
-private fun ExerciseTags(tags: MutableState<List<Tag>>) {
-    val scope = rememberCoroutineScope()
+private fun ExerciseTags(tags: MutableState<List<Tag>>, scope: CoroutineScope) {
+    val showEditLogDialog = remember { mutableStateOf<Tag?>(null) }
+    if (showEditLogDialog.value != null) {
+        EntryDialog(
+            "Edit ${showEditLogDialog.value!!.tag}",
+            showEditLogDialog.value!!.tag,
+            KeyboardOptions(capitalization = KeyboardCapitalization.Words),
+            { showEditLogDialog.value = null }
+        ) {
+            scope.launch(Dispatchers.IO) {
+                AppDatabase.getDao().updateTag(showEditLogDialog.value!!.copy(tag = it))
+                tags.value = AppDatabase.getDao().getExerciseTags(showEditLogDialog.value!!.exerciseId)
+                showEditLogDialog.value = null
+            }
+        }
+    }
+
     Column(modifier = Modifier.fillMaxHeight().verticalScroll(rememberScrollState())) {
         for (tag in tags.value) {
-            Card(modifier = Modifier.wrapContentSize().padding(3.dp), shape = RoundedCornerShape(16.dp)) {
+            Card(modifier = Modifier.wrapContentSize().padding(3.dp), shape = RoundedCornerShape(16.dp), onClick = { showEditLogDialog.value = tag }) {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     Row(modifier = Modifier.fillMaxWidth().padding(7.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                         Text(tag.tag, fontSize = 22.sp)
                         Button({ scope.launch(Dispatchers.IO) {
                             AppDatabase.getDao().deleteTag(tag)
                             tags.value = AppDatabase.getDao().getExerciseTags(tag.exerciseId)
-                        }}) { Icon(ImageVector.vectorResource(R.drawable.delete_row), "Delete") }
+                        }}) { Icon(ImageVector.vectorResource(R.drawable.delete_row), "Delete tag") }
                     }
                 }
             }
@@ -259,18 +281,33 @@ private fun ExerciseTags(tags: MutableState<List<Tag>>) {
 }
 
 @Composable
-private fun ExerciseNotes(notes: MutableState<List<Note>>) {
-    val scope = rememberCoroutineScope()
+private fun ExerciseNotes(notes: MutableState<List<Note>>, scope: CoroutineScope) {
+    val showEditLogDialog = remember { mutableStateOf<Note?>(null) }
+    if (showEditLogDialog.value != null) {
+        EntryDialog(
+            "Edit Note",
+            showEditLogDialog.value!!.note,
+            KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+            { showEditLogDialog.value = null }
+        ) {
+            scope.launch(Dispatchers.IO) {
+                AppDatabase.getDao().updateNote(showEditLogDialog.value!!.copy(note = it))
+                notes.value = AppDatabase.getDao().getExerciseNotes(showEditLogDialog.value!!.exerciseId)
+                showEditLogDialog.value = null
+            }
+        }
+    }
+
     Column(modifier = Modifier.fillMaxHeight().verticalScroll(rememberScrollState())) {
         for (note in notes.value) {
-            Card(modifier = Modifier.wrapContentSize().padding(3.dp), shape = RoundedCornerShape(16.dp)) {
+            Card(modifier = Modifier.wrapContentSize().padding(3.dp), shape = RoundedCornerShape(16.dp), onClick = { showEditLogDialog.value = note }) {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     Row(modifier = Modifier.fillMaxWidth().padding(7.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                         Text(note.note, fontSize = 22.sp)
                         Button({ scope.launch(Dispatchers.IO) {
                             AppDatabase.getDao().deleteNote(note)
                             notes.value = AppDatabase.getDao().getExerciseNotes(note.exerciseId)
-                        }}) { Icon(ImageVector.vectorResource(R.drawable.delete_row), "Delete") }
+                        }}) { Icon(ImageVector.vectorResource(R.drawable.delete_row), "Delete note") }
                     }
                 }
             }
