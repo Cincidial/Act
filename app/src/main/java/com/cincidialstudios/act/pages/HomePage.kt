@@ -62,7 +62,7 @@ private enum class HomeTabs(val label: String, val icon: Int) {
 }
 
 @Composable
-fun HomePage(onNavigateToExercise: (id: Int) -> Unit) {
+fun HomePage(onNavigateToRoutine: (id: Int) -> Unit, onNavigateToExercise: (id: Int) -> Unit) {
     val scope = rememberCoroutineScope()
     var currentTab by rememberSaveable { mutableStateOf(HomeTabs.ROUTINES) }
     val showNewItemDialog = remember { mutableStateOf(false) }
@@ -98,7 +98,7 @@ fun HomePage(onNavigateToExercise: (id: Int) -> Unit) {
             }
         ) { innerPadding ->
             when (currentTab) {
-                HomeTabs.ROUTINES -> Routines(routines, selectedTags, Modifier.padding(innerPadding))
+                HomeTabs.ROUTINES -> Routines(routines, selectedTags, scope, onNavigateToRoutine, Modifier.padding(innerPadding))
                 HomeTabs.EXERCISES -> Exercises(exercises, selectedTags, scope, onNavigateToExercise, Modifier.padding(innerPadding))
                 HomeTabs.TAGS -> Filtering(tags, Modifier.padding(innerPadding))
             }
@@ -129,20 +129,28 @@ fun HomePage(onNavigateToExercise: (id: Int) -> Unit) {
 }
 
 @Composable
-private fun Routines(routines: MutableState<Map<Routine, List<Tag>>>, selectedTags: HashSet<String>, modifier: Modifier) {
-    val data = routines.value.toList().sortedByDescending { (routine, _) -> routine.lastCompleteDate }
+private fun Routines(routines: MutableState<Map<Routine, List<Tag>>>, selectedTags: HashSet<String>, scope: CoroutineScope, onNavigateToRoutine: (id: Int) -> Unit, modifier: Modifier) {
+    val data = routines.value
+        .toList()
+        .sortedByDescending { (routine, _) -> routine.lastCompleteDate }
+        .filter { pair -> selectedTags.isEmpty() || pair.second.any { it.tag in selectedTags } }
 
     Column(modifier = modifier.fillMaxHeight().verticalScroll(rememberScrollState())) {
-        for (pair in data.filter { pair -> selectedTags.isEmpty() || pair.second.any { it.tag in selectedTags } }) {
-            Card(modifier = Modifier.wrapContentSize().padding(3.dp), shape = RoundedCornerShape(16.dp)) {
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    Row(modifier = Modifier.fillMaxWidth().padding(7.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text(pair.first.name, fontSize = 22.sp)
-                        Text(pair.first.lastCompleteDate.asFormattedString(), fontSize = 20.sp)
-                    }
-                    FlowRow(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-                        for (tag in pair.second.map { it.tag }.distinct()) {
-                            FilterChip(enabled = false, selected = tag in selectedTags, onClick = {}, label = { Text(tag) })
+        for (pair in data) {
+            SwipeToDelete({ scope.launch(Dispatchers.IO) {
+                AppDatabase.getDao().deleteRoutine(pair.first)
+                routines.value = AppDatabase.getDao().getAllRoutinesWithExerciseTags()
+            } }) {
+                Card(modifier = Modifier.wrapContentSize().padding(3.dp), shape = RoundedCornerShape(16.dp), onClick = { onNavigateToRoutine(pair.first.id) }) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        Row(modifier = Modifier.fillMaxWidth().padding(7.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text(pair.first.name, fontSize = 22.sp)
+                            Text(pair.first.lastCompleteDate.asFormattedString(), fontSize = 20.sp)
+                        }
+                        FlowRow(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                            for (tag in pair.second.map { it.tag }.distinct()) {
+                                FilterChip(enabled = false, selected = tag in selectedTags, onClick = {}, label = { Text(tag) })
+                            }
                         }
                     }
                 }
@@ -152,20 +160,21 @@ private fun Routines(routines: MutableState<Map<Routine, List<Tag>>>, selectedTa
 }
 
 @Composable
-private fun Exercises(exercise: MutableState<List<Dao.GetAllExercisesWithTagsAndLastDateResult>>, selectedTags: HashSet<String>, scope: CoroutineScope, onNavigateToExercise: (id: Int) -> Unit, modifier: Modifier) {
-    val data = exercise.value
+private fun Exercises(exercises: MutableState<List<Dao.GetAllExercisesWithTagsAndLastDateResult>>, selectedTags: HashSet<String>, scope: CoroutineScope, onNavigateToExercise: (id: Int) -> Unit, modifier: Modifier) {
+    val data = exercises.value
         .sortedByDescending { it.date }
         .groupBy { it.id }
         .map { (_, value) -> Pair(
             value[0],
             value.filter { it.tag != null }.map { it.tag!! }.distinct()
         ) }
+        .filter { pair -> selectedTags.isEmpty() || pair.second.any { it in selectedTags } }
 
     Column(modifier = modifier.fillMaxHeight().verticalScroll(rememberScrollState())) {
-        for (pair in data.filter { pair -> selectedTags.isEmpty() || pair.second.any { it in selectedTags } }) {
+        for (pair in data) {
             SwipeToDelete({ scope.launch(Dispatchers.IO) {
                 AppDatabase.getDao().deleteExercise(Exercise(pair.first.id, pair.first.name))
-                exercise.value = AppDatabase.getDao().getAllExercisesWithTagsAndLastDate()
+                exercises.value = AppDatabase.getDao().getAllExercisesWithTagsAndLastDate()
             } }) {
                 Card(modifier = Modifier.wrapContentSize().padding(3.dp), shape = RoundedCornerShape(16.dp), onClick = { onNavigateToExercise(pair.first.id) }) {
                     Column(modifier = Modifier.fillMaxWidth()) {

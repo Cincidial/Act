@@ -72,6 +72,50 @@ interface Dao {
     """)
     suspend fun getAllRoutinesWithExerciseTags() : Map<Routine, List<Tag>>
 
+    @Query(""" 
+        SELECT Routine.*
+        FROM Routine
+        WHERE Routine.id = :id
+    """)
+    suspend fun getRoutine(id: Int) : Routine
+
+    data class GetRoutineExercisesResult(
+        val exerciseId: Int,
+        val name: String,
+        val date: LocalDateTime?,
+        val note: String?,
+        val sets: Int?,
+        val reps: Int?,
+        val weight: Float?,
+        val seconds: Int?,
+        val tag: String?
+    )
+    @Query(""" 
+        SELECT Exercise.id AS exerciseId,
+            Exercise.name,
+            Log.date,
+            Log.note,
+            Log.sets,
+            Log.reps,
+            Log.weight,
+            Log.seconds,
+            Tag.tag
+        FROM RoutineExerciseMap
+        INNER JOIN Exercise ON Exercise.id = RoutineExerciseMap.exerciseId
+        LEFT JOIN Tag ON Tag.exerciseId = RoutineExerciseMap.exerciseId
+        LEFT JOIN 
+        (
+            SELECT Log.exerciseId, MAX(Log.id) AS logId
+            FROM RoutineExerciseMap
+            INNER JOIN Log ON Log.exerciseId = RoutineExerciseMap.exerciseId
+            WHERE RoutineExerciseMap.routineId = :id
+            GROUP BY Log.exerciseId
+        ) AS LatestLog ON LatestLog.exerciseId = Exercise.id
+        LEFT JOIN Log ON Log.id = LatestLog.logId
+        WHERE RoutineExerciseMap.routineId = :id
+    """)
+    suspend fun getRoutineExercises(id: Int) : List<GetRoutineExercisesResult>
+
     data class GetAllExercisesWithTagsAndLastDateResult(
         val id: Int,
         val name: String,

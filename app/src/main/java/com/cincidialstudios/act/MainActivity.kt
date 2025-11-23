@@ -14,6 +14,8 @@ import com.cincidialstudios.act.pages.ExercisePage
 import com.cincidialstudios.act.pages.ExercisePageData
 import com.cincidialstudios.act.pages.Home
 import com.cincidialstudios.act.pages.HomePage
+import com.cincidialstudios.act.pages.RoutinePage
+import com.cincidialstudios.act.pages.RoutinePageData
 import com.cincidialstudios.act.ui.theme.ActTheme
 
 class MainActivity : ComponentActivity() {
@@ -34,7 +36,10 @@ class MainActivity : ComponentActivity() {
 fun ActApp() {
     val navController = rememberNavController()
     NavHost(navController = navController, startDestination = Home) {
-        composable<Home> { HomePage(onNavigateToExercise = { id -> navController.navigate(route = ExercisePageData(id)) }) }
+        composable<Home> { HomePage(
+            onNavigateToRoutine = { id -> navController.navigate(route = RoutinePageData(id)) },
+            onNavigateToExercise = { id -> navController.navigate(route = ExercisePageData(id)) }) }
+        composable<RoutinePageData> { x -> RoutinePage(x.toRoute()) }
         composable<ExercisePageData> { x -> ExercisePage(x.toRoute()) }
     }
 }
