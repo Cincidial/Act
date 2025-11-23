@@ -41,12 +41,14 @@ import androidx.compose.ui.unit.sp
 import com.cincidialstudios.act.R
 import com.cincidialstudios.act.asFormattedString
 import com.cincidialstudios.act.controls.EntryDialog
+import com.cincidialstudios.act.controls.SwipeToDelete
 import com.cincidialstudios.act.db.AppDatabase
 import com.cincidialstudios.act.db.Dao
 import com.cincidialstudios.act.db.Exercise
 import com.cincidialstudios.act.db.Routine
 import com.cincidialstudios.act.db.Tag
 import com.cincidialstudios.act.utcNow
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
@@ -97,7 +99,7 @@ fun HomePage(onNavigateToExercise: (id: Int) -> Unit) {
         ) { innerPadding ->
             when (currentTab) {
                 HomeTabs.ROUTINES -> Routines(routines, selectedTags, Modifier.padding(innerPadding))
-                HomeTabs.EXERCISES -> Exercises(exercises, selectedTags, onNavigateToExercise, Modifier.padding(innerPadding))
+                HomeTabs.EXERCISES -> Exercises(exercises, selectedTags, scope, onNavigateToExercise, Modifier.padding(innerPadding))
                 HomeTabs.TAGS -> Filtering(tags, Modifier.padding(innerPadding))
             }
 
@@ -150,8 +152,8 @@ private fun Routines(routines: MutableState<Map<Routine, List<Tag>>>, selectedTa
 }
 
 @Composable
-private fun Exercises(routines: MutableState<List<Dao.GetAllExercisesWithTagsAndLastDateResult>>, selectedTags: HashSet<String>, onNavigateToExercise: (id: Int) -> Unit, modifier: Modifier) {
-    val data = routines.value
+private fun Exercises(exercise: MutableState<List<Dao.GetAllExercisesWithTagsAndLastDateResult>>, selectedTags: HashSet<String>, scope: CoroutineScope, onNavigateToExercise: (id: Int) -> Unit, modifier: Modifier) {
+    val data = exercise.value
         .sortedByDescending { it.date }
         .groupBy { it.id }
         .map { (_, value) -> Pair(
@@ -161,15 +163,20 @@ private fun Exercises(routines: MutableState<List<Dao.GetAllExercisesWithTagsAnd
 
     Column(modifier = modifier.fillMaxHeight().verticalScroll(rememberScrollState())) {
         for (pair in data.filter { pair -> selectedTags.isEmpty() || pair.second.any { it in selectedTags } }) {
-            Card(modifier = Modifier.wrapContentSize().padding(3.dp), shape = RoundedCornerShape(16.dp), onClick = { onNavigateToExercise(pair.first.id) }) {
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    Row(modifier = Modifier.fillMaxWidth().padding(7.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text(pair.first.name, fontSize = 22.sp)
-                        Text(pair.first.date?.asFormattedString() ?: "Never", fontSize = 20.sp)
-                    }
-                    FlowRow(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-                        for (tag in pair.second) {
-                            FilterChip(enabled = false, selected = tag in selectedTags, onClick = {}, label = { Text(tag) })
+            SwipeToDelete({ scope.launch(Dispatchers.IO) {
+                AppDatabase.getDao().deleteExercise(Exercise(pair.first.id, pair.first.name))
+                exercise.value = AppDatabase.getDao().getAllExercisesWithTagsAndLastDate()
+            } }) {
+                Card(modifier = Modifier.wrapContentSize().padding(3.dp), shape = RoundedCornerShape(16.dp), onClick = { onNavigateToExercise(pair.first.id) }) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        Row(modifier = Modifier.fillMaxWidth().padding(7.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text(pair.first.name, fontSize = 22.sp)
+                            Text(pair.first.date?.asFormattedString() ?: "Never", fontSize = 20.sp)
+                        }
+                        FlowRow(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                            for (tag in pair.second) {
+                                FilterChip(enabled = false, selected = tag in selectedTags, onClick = { onNavigateToExercise(pair.first.id) }, label = { Text(tag) })
+                            }
                         }
                     }
                 }
