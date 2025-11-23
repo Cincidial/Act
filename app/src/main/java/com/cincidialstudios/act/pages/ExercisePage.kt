@@ -18,7 +18,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
@@ -48,6 +47,7 @@ import androidx.compose.ui.unit.sp
 import com.cincidialstudios.act.R
 import com.cincidialstudios.act.asFormattedString
 import com.cincidialstudios.act.controls.EntryDialog
+import com.cincidialstudios.act.controls.SwipeToDelete
 import com.cincidialstudios.act.db.AppDatabase
 import com.cincidialstudios.act.db.Exercise
 import com.cincidialstudios.act.db.Log
@@ -61,10 +61,10 @@ import kotlinx.serialization.Serializable
 
 @Serializable data class ExercisePageData(val id: Int)
 
-private enum class ExerciseTabs(val label: String, val icon: Int) {
-    LOGS("Logs", R.drawable.log),
-    TAGS("Tags", R.drawable.tag),
-    NOTES("Notes", R.drawable.note),
+private enum class ExerciseTabs(val label: String, val icon: Int, val capitalization: KeyboardCapitalization) {
+    LOGS("Logs", R.drawable.log, KeyboardCapitalization.Words),
+    TAGS("Tags", R.drawable.tag, KeyboardCapitalization.Words),
+    NOTES("Notes", R.drawable.note, KeyboardCapitalization.Sentences),
 }
 
 private enum class ExerciseLogData(val label: String, val keyboard: KeyboardType, val getter: (log: Log) -> String, val setter: (log: Log, value: String) -> Log) {
@@ -148,7 +148,7 @@ fun ExercisePage(data: ExercisePageData) {
                             }
                         }
                         ExerciseTabs.TAGS, ExerciseTabs.NOTES -> {
-                            EntryDialog("Add ${currentTab.label}", "", KeyboardOptions(capitalization = KeyboardCapitalization.Words), { showNewItemDialog.value = false }) {
+                            EntryDialog("Add ${currentTab.label}", "", KeyboardOptions(capitalization = currentTab.capitalization), { showNewItemDialog.value = false }) {
                                 showNewItemDialog.value = false
 
                                 if (!it.isEmpty()) {
@@ -182,7 +182,7 @@ private fun ExerciseLogs(logs: MutableState<List<Log>>, scope: CoroutineScope) {
         EntryDialog(
             "Edit ${showEditLogDialog.value!!.first.label}",
             showEditLogDialog.value!!.first.getter(showEditLogDialog.value!!.second),
-            KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, keyboardType = showEditLogDialog.value!!.first.keyboard),
+            KeyboardOptions(capitalization = ExerciseTabs.LOGS.capitalization, keyboardType = showEditLogDialog.value!!.first.keyboard),
             { showEditLogDialog.value = null }
         ) {
             scope.launch(Dispatchers.IO) {
@@ -196,49 +196,48 @@ private fun ExerciseLogs(logs: MutableState<List<Log>>, scope: CoroutineScope) {
 
     Column(modifier = Modifier.fillMaxHeight().verticalScroll(rememberScrollState())) {
         for (log in logs.value.sortedByDescending { it.date }) {
-            Card(modifier = Modifier.wrapContentSize().padding(3.dp), shape = RoundedCornerShape(16.dp)) {
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    Row(modifier = Modifier.fillMaxWidth().padding(7.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+            SwipeToDelete({ scope.launch(Dispatchers.IO) {
+                AppDatabase.getDao().deleteLog(log)
+                logs.value = AppDatabase.getDao().getExerciseLogs(log.exerciseId)
+            }}) {
+                Card(modifier = Modifier.wrapContentSize().padding(3.dp), shape = RoundedCornerShape(16.dp)) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
                         Text(log.date.asFormattedString(), fontSize = 22.sp)
-                        Button({ scope.launch(Dispatchers.IO) {
-                            AppDatabase.getDao().deleteLog(log)
-                            logs.value = AppDatabase.getDao().getExerciseLogs(log.exerciseId)
-                        }}) { Icon(ImageVector.vectorResource(R.drawable.delete_row), "Delete Log") }
-                    }
-                    Row(modifier = Modifier.fillMaxWidth().padding(7.dp), horizontalArrangement = Arrangement.SpaceAround) {
-                        ExerciseLogData.entries.filter { it != ExerciseLogData.NOTE }.forEach { type ->
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text(type.label)
-                                Text(
-                                    text = type.getter(log),
-                                    textAlign = TextAlign.Center,
-                                    modifier = Modifier
-                                        .width(85.dp)
-                                        .height(40.dp)
-                                        .padding(horizontal = 2.dp)
-                                        .border(1.dp, Color.LightGray)
-                                        .wrapContentHeight(align = Alignment.CenterVertically)
-                                        .clickable {
-                                            showEditLogDialog.value = Pair(type, log)
-                                        },
-                                )
+                        Row(modifier = Modifier.fillMaxWidth().padding(7.dp), horizontalArrangement = Arrangement.SpaceAround) {
+                            ExerciseLogData.entries.filter { it != ExerciseLogData.NOTE }.forEach { type ->
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Text(type.label)
+                                    Text(
+                                        text = type.getter(log),
+                                        textAlign = TextAlign.Center,
+                                        modifier = Modifier
+                                            .width(85.dp)
+                                            .height(40.dp)
+                                            .padding(horizontal = 2.dp)
+                                            .border(1.dp, Color.LightGray)
+                                            .wrapContentHeight(align = Alignment.CenterVertically)
+                                            .clickable {
+                                                showEditLogDialog.value = Pair(type, log)
+                                            },
+                                    )
+                                }
                             }
                         }
+                        Text(
+                            text = ExerciseLogData.NOTE.getter(log).ifEmpty { ExerciseLogData.NOTE.label },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 10.dp)
+                                .padding(bottom = 10.dp)
+                                .height(40.dp)
+                                .border(1.dp, Color.LightGray)
+                                .wrapContentHeight(align = Alignment.CenterVertically)
+                                .padding(horizontal = 5.dp)
+                                .clickable {
+                                    showEditLogDialog.value = Pair(ExerciseLogData.NOTE, log)
+                                },
+                        )
                     }
-                    Text(
-                        text = ExerciseLogData.NOTE.getter(log).ifEmpty { ExerciseLogData.NOTE.label },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 10.dp)
-                            .padding(bottom = 10.dp)
-                            .height(40.dp)
-                            .border(1.dp, Color.LightGray)
-                            .wrapContentHeight(align = Alignment.CenterVertically)
-                            .padding(horizontal = 5.dp)
-                            .clickable {
-                                showEditLogDialog.value = Pair(ExerciseLogData.NOTE, log)
-                            },
-                    )
                 }
             }
         }
@@ -252,7 +251,7 @@ private fun ExerciseTags(tags: MutableState<List<Tag>>, scope: CoroutineScope) {
         EntryDialog(
             "Edit ${showEditLogDialog.value!!.tag}",
             showEditLogDialog.value!!.tag,
-            KeyboardOptions(capitalization = KeyboardCapitalization.Words),
+            KeyboardOptions(capitalization = ExerciseTabs.TAGS.capitalization),
             { showEditLogDialog.value = null }
         ) {
             scope.launch(Dispatchers.IO) {
@@ -265,15 +264,12 @@ private fun ExerciseTags(tags: MutableState<List<Tag>>, scope: CoroutineScope) {
 
     Column(modifier = Modifier.fillMaxHeight().verticalScroll(rememberScrollState())) {
         for (tag in tags.value) {
-            Card(modifier = Modifier.wrapContentSize().padding(3.dp), shape = RoundedCornerShape(16.dp), onClick = { showEditLogDialog.value = tag }) {
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    Row(modifier = Modifier.fillMaxWidth().padding(7.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text(tag.tag, fontSize = 22.sp)
-                        Button({ scope.launch(Dispatchers.IO) {
-                            AppDatabase.getDao().deleteTag(tag)
-                            tags.value = AppDatabase.getDao().getExerciseTags(tag.exerciseId)
-                        }}) { Icon(ImageVector.vectorResource(R.drawable.delete_row), "Delete tag") }
-                    }
+            SwipeToDelete({ scope.launch(Dispatchers.IO) {
+                AppDatabase.getDao().deleteTag(tag)
+                tags.value = AppDatabase.getDao().getExerciseTags(tag.exerciseId)
+            }}) {
+                Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), onClick = { showEditLogDialog.value = tag }) {
+                    Text(tag.tag, fontSize = 22.sp, modifier = Modifier.padding(3.dp))
                 }
             }
         }
@@ -287,7 +283,7 @@ private fun ExerciseNotes(notes: MutableState<List<Note>>, scope: CoroutineScope
         EntryDialog(
             "Edit Note",
             showEditLogDialog.value!!.note,
-            KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+            KeyboardOptions(capitalization = ExerciseTabs.NOTES.capitalization),
             { showEditLogDialog.value = null }
         ) {
             scope.launch(Dispatchers.IO) {
@@ -300,15 +296,12 @@ private fun ExerciseNotes(notes: MutableState<List<Note>>, scope: CoroutineScope
 
     Column(modifier = Modifier.fillMaxHeight().verticalScroll(rememberScrollState())) {
         for (note in notes.value) {
-            Card(modifier = Modifier.wrapContentSize().padding(3.dp), shape = RoundedCornerShape(16.dp), onClick = { showEditLogDialog.value = note }) {
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    Row(modifier = Modifier.fillMaxWidth().padding(7.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text(note.note, fontSize = 22.sp)
-                        Button({ scope.launch(Dispatchers.IO) {
-                            AppDatabase.getDao().deleteNote(note)
-                            notes.value = AppDatabase.getDao().getExerciseNotes(note.exerciseId)
-                        }}) { Icon(ImageVector.vectorResource(R.drawable.delete_row), "Delete note") }
-                    }
+            SwipeToDelete({ scope.launch(Dispatchers.IO) {
+                AppDatabase.getDao().deleteNote(note)
+                notes.value = AppDatabase.getDao().getExerciseNotes(note.exerciseId)
+            }}) {
+                Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), onClick = { showEditLogDialog.value = note }) {
+                    Text(note.note, fontSize = 22.sp, modifier = Modifier.padding(3.dp))
                 }
             }
         }
