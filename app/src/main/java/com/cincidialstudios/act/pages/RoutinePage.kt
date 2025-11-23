@@ -23,10 +23,12 @@ import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
 import com.cincidialstudios.act.R
 import com.cincidialstudios.act.controls.EntryDialog
 import com.cincidialstudios.act.db.AppDatabase
 import com.cincidialstudios.act.db.Dao
+import com.cincidialstudios.act.db.Exercise
 import com.cincidialstudios.act.db.Routine
 import com.cincidialstudios.act.utcNow
 import kotlinx.coroutines.Dispatchers
@@ -81,5 +83,12 @@ fun RoutinePage(data: RoutinePageData) {
                 showNewItemDialog.value = false
             }
         }
+    }
+}
+
+@Composable
+private fun ExerciseSelectorDialog(selection: List<Dao.GetAllExercisesWithTagsAndLastDateResult>, onDismiss: () -> Unit, onSelect: (exerciseId: Int) -> Unit) {
+    Dialog(onDismissRequest = onDismiss) {
+
     }
 }
