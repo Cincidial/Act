@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -18,6 +20,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.ListItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
@@ -25,6 +28,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -170,8 +174,8 @@ private fun Exercises(exercises: MutableState<List<Dao.GetAllExercisesWithTagsAn
         ) }
         .filter { pair -> selectedTags.isEmpty() || pair.second.any { it in selectedTags } }
 
-    Column(modifier = modifier.fillMaxHeight().verticalScroll(rememberScrollState())) {
-        for (pair in data) {
+    LazyColumn(modifier = modifier.fillMaxHeight()) {
+        itemsIndexed(data, key = { _, pair -> pair.first.id }) { _, pair ->
             SwipeToDelete({ scope.launch(Dispatchers.IO) {
                 AppDatabase.getDao().deleteExercise(Exercise(pair.first.id, pair.first.name))
                 exercises.value = AppDatabase.getDao().getAllExercisesWithTagsAndLastDate()

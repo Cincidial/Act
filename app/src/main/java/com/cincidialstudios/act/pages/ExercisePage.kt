@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -194,21 +196,21 @@ private fun ExerciseLogs(logs: MutableState<List<Log>>, scope: CoroutineScope) {
         }
     }
 
-    Column(modifier = Modifier.fillMaxHeight().verticalScroll(rememberScrollState())) {
-        for (log in logs.value.sortedByDescending { it.date }) {
+    LazyColumn(modifier = Modifier.fillMaxHeight()) {
+        itemsIndexed(logs.value.sortedByDescending { it.date }, key = { _, log -> log.id }) { _, it ->
             SwipeToDelete({ scope.launch(Dispatchers.IO) {
-                AppDatabase.getDao().deleteLog(log)
-                logs.value = AppDatabase.getDao().getExerciseLogs(log.exerciseId)
+                AppDatabase.getDao().deleteLog(it)
+                logs.value = AppDatabase.getDao().getExerciseLogs(it.exerciseId)
             }}) {
                 Card(modifier = Modifier.wrapContentSize().padding(3.dp), shape = RoundedCornerShape(16.dp)) {
                     Column(modifier = Modifier.fillMaxWidth()) {
-                        Text(log.date.asFormattedString(), fontSize = 22.sp)
+                        Text(it.date.asFormattedString(), fontSize = 22.sp)
                         Row(modifier = Modifier.fillMaxWidth().padding(7.dp), horizontalArrangement = Arrangement.SpaceAround) {
                             ExerciseLogData.entries.filter { it != ExerciseLogData.NOTE }.forEach { type ->
                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                     Text(type.label)
                                     Text(
-                                        text = type.getter(log),
+                                        text = type.getter(it),
                                         textAlign = TextAlign.Center,
                                         modifier = Modifier
                                             .width(85.dp)
@@ -217,14 +219,14 @@ private fun ExerciseLogs(logs: MutableState<List<Log>>, scope: CoroutineScope) {
                                             .border(1.dp, Color.LightGray)
                                             .wrapContentHeight(align = Alignment.CenterVertically)
                                             .clickable {
-                                                showEditLogDialog.value = Pair(type, log)
+                                                showEditLogDialog.value = Pair(type, it)
                                             },
                                     )
                                 }
                             }
                         }
                         Text(
-                            text = ExerciseLogData.NOTE.getter(log).ifEmpty { ExerciseLogData.NOTE.label },
+                            text = ExerciseLogData.NOTE.getter(it).ifEmpty { ExerciseLogData.NOTE.label },
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = 10.dp)
@@ -234,7 +236,7 @@ private fun ExerciseLogs(logs: MutableState<List<Log>>, scope: CoroutineScope) {
                                 .wrapContentHeight(align = Alignment.CenterVertically)
                                 .padding(horizontal = 5.dp)
                                 .clickable {
-                                    showEditLogDialog.value = Pair(ExerciseLogData.NOTE, log)
+                                    showEditLogDialog.value = Pair(ExerciseLogData.NOTE, it)
                                 },
                         )
                     }

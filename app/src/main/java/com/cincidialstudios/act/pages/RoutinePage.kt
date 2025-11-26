@@ -11,6 +11,7 @@ import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SearchBar
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -42,10 +43,13 @@ fun RoutinePage(data: RoutinePageData) {
     val scope = rememberCoroutineScope()
     val showEditNameDialog = remember { mutableStateOf(false) }
     val showNewItemDialog = remember { mutableStateOf(false) }
+    val allExercises = remember { mutableStateOf(listOf<Dao.GetAllExercisesWithTagsAndLastDateResult>()) }
     val routine = remember { mutableStateOf(Routine(0, "Title", "Loading", utcNow())) }
     val exercises = remember { mutableStateOf(listOf<Dao.GetRoutineExercisesResult>()) }
+    val exerciseSelection = allExercises.value.filter { x -> !exercises.value.any { it.exerciseId == x.id } }
 
     LaunchedEffect(Unit) {
+        allExercises.value = AppDatabase.getDao().getAllExercisesWithTagsAndLastDate()
         routine.value = AppDatabase.getDao().getRoutine(data.id)
         exercises.value = AppDatabase.getDao().getRoutineExercises(data.id)
     }
