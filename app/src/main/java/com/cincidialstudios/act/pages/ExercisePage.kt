@@ -1,5 +1,6 @@
 package com.cincidialstudios.act.pages
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -44,6 +45,7 @@ import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.cincidialstudios.act.R
@@ -182,7 +184,7 @@ private fun ExerciseLogs(logs: MutableState<List<Log>>, scope: CoroutineScope) {
     val showEditLogDialog = remember { mutableStateOf<Pair<ExerciseLogData, Log>?>(null) }
     if (showEditLogDialog.value != null) {
         EntryDialog(
-            "Edit ${showEditLogDialog.value!!.first.label}",
+            showEditLogDialog.value!!.first.label,
             showEditLogDialog.value!!.first.getter(showEditLogDialog.value!!.second),
             KeyboardOptions(capitalization = ExerciseTabs.LOGS.capitalization, keyboardType = showEditLogDialog.value!!.first.keyboard),
             { showEditLogDialog.value = null }
@@ -202,21 +204,38 @@ private fun ExerciseLogs(logs: MutableState<List<Log>>, scope: CoroutineScope) {
                 AppDatabase.getDao().deleteLog(it)
                 logs.value = AppDatabase.getDao().getExerciseLogs(it.exerciseId)
             }}) {
-                Card(modifier = Modifier.wrapContentSize().padding(3.dp), shape = RoundedCornerShape(16.dp)) {
+                Card(modifier = Modifier.wrapContentSize(), border = BorderStroke(Dp.Hairline, Color.Yellow)) {
                     Column(modifier = Modifier.fillMaxWidth()) {
-                        Text(it.date.asFormattedString(), fontSize = 22.sp)
+                        Row(modifier = Modifier.fillMaxWidth().padding(7.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text(it.date.asFormattedString(), fontSize = 22.sp, color = Color.White)
+                            Text(
+                                text = ExerciseLogData.NOTE.getter(it).ifEmpty { ExerciseLogData.NOTE.label },
+                                color = Color.White,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(40.dp)
+                                    .padding(start = 15.dp)
+                                    .border(Dp.Hairline, Color.White)
+                                    .wrapContentHeight(align = Alignment.CenterVertically)
+                                    .padding(horizontal = 5.dp)
+                                    .clickable {
+                                        showEditLogDialog.value = Pair(ExerciseLogData.NOTE, it)
+                                    },
+                            )
+                        }
                         Row(modifier = Modifier.fillMaxWidth().padding(7.dp), horizontalArrangement = Arrangement.SpaceAround) {
                             ExerciseLogData.entries.filter { it != ExerciseLogData.NOTE }.forEach { type ->
                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Text(type.label)
+                                    Text(type.label, color = Color.White)
                                     Text(
                                         text = type.getter(it),
+                                        color = Color.White,
                                         textAlign = TextAlign.Center,
                                         modifier = Modifier
                                             .width(85.dp)
                                             .height(40.dp)
                                             .padding(horizontal = 2.dp)
-                                            .border(1.dp, Color.LightGray)
+                                            .border(Dp.Hairline, Color.White)
                                             .wrapContentHeight(align = Alignment.CenterVertically)
                                             .clickable {
                                                 showEditLogDialog.value = Pair(type, it)
@@ -225,20 +244,6 @@ private fun ExerciseLogs(logs: MutableState<List<Log>>, scope: CoroutineScope) {
                                 }
                             }
                         }
-                        Text(
-                            text = ExerciseLogData.NOTE.getter(it).ifEmpty { ExerciseLogData.NOTE.label },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 10.dp)
-                                .padding(bottom = 10.dp)
-                                .height(40.dp)
-                                .border(1.dp, Color.LightGray)
-                                .wrapContentHeight(align = Alignment.CenterVertically)
-                                .padding(horizontal = 5.dp)
-                                .clickable {
-                                    showEditLogDialog.value = Pair(ExerciseLogData.NOTE, it)
-                                },
-                        )
                     }
                 }
             }
