@@ -1,29 +1,22 @@
 package com.cincidialstudios.act.pages
 
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.wrapContentHeight
-import androidx.compose.foundation.layout.wrapContentSize
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
 import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -45,12 +38,12 @@ import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.cincidialstudios.act.R
-import com.cincidialstudios.act.asFormattedString
 import com.cincidialstudios.act.controls.EntryDialog
+import com.cincidialstudios.act.controls.ExerciseDataEntryField
+import com.cincidialstudios.act.controls.LazyCardColumn
 import com.cincidialstudios.act.controls.SwipeToDelete
 import com.cincidialstudios.act.db.AppDatabase
 import com.cincidialstudios.act.db.Exercise
@@ -58,6 +51,7 @@ import com.cincidialstudios.act.db.Log
 import com.cincidialstudios.act.db.Note
 import com.cincidialstudios.act.db.Tag
 import com.cincidialstudios.act.utcNow
+import com.cincidialstudios.act.utcToLocalFormattedString
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -72,12 +66,13 @@ private enum class ExerciseTabs(val label: String, val icon: Int, val capitaliza
 }
 
 private enum class ExerciseLogData(val label: String, val keyboard: KeyboardType, val getter: (log: Log) -> String, val setter: (log: Log, value: String) -> Log) {
-    SETS("Sets", KeyboardType.Number, { it.sets.toString() }, { log, value -> log.copy(sets = value.toInt()) }),
-    REPS("Reps", KeyboardType.Number, { it.reps.toString() }, { log, value -> log.copy(reps = value.toInt()) }),
-    WEIGHT("Lbs", KeyboardType.Number, { it.weight.toString() }, { log, value -> log.copy(weight = value.toFloat()) }),
-    SECONDS("Sec", KeyboardType.Number, { it.seconds.toString() }, { log, value -> log.copy(seconds = value.toInt()) }),
+    SETS("Sets", KeyboardType.Number, { it.sets.toString() }, { log, value -> log.copy(sets = value.toIntOrNull() ?: 0) }),
+    REPS("Reps", KeyboardType.Number, { it.reps.toString() }, { log, value -> log.copy(reps = value.toIntOrNull() ?: 0) }),
+    WEIGHT("Lbs", KeyboardType.Number, { it.weight.toString() }, { log, value -> log.copy(weight = value.toFloatOrNull() ?: 0f) }),
+    SECONDS("Sec", KeyboardType.Number, { it.seconds.toString() }, { log, value -> log.copy(seconds = value.toIntOrNull() ?: 0) }),
     NOTE("Note", KeyboardType.Text, { it.note }, { log, value -> log.copy(note = value) }),
 }
+private val nonNoteDataTypes = ExerciseLogData.entries.filter { logData -> logData != ExerciseLogData.NOTE }
 
 @Composable
 fun ExercisePage(data: ExercisePageData) {
@@ -116,8 +111,7 @@ fun ExercisePage(data: ExercisePageData) {
             }
         ) { innerPadding ->
             Column(Modifier.padding(innerPadding)) {
-                Text(exercise.value.name, fontSize = 26.sp, modifier = Modifier.fillMaxWidth().clickable { showEditNameDialog.value = true })
-                HorizontalDivider()
+                Text(exercise.value.name, fontSize = 26.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().clickable { showEditNameDialog.value = true })
 
                 if (showEditNameDialog.value) {
                     EntryDialog(
@@ -198,51 +192,28 @@ private fun ExerciseLogs(logs: MutableState<List<Log>>, scope: CoroutineScope) {
         }
     }
 
-    LazyColumn(modifier = Modifier.fillMaxHeight()) {
-        itemsIndexed(logs.value.sortedByDescending { it.date }, key = { _, log -> log.id }) { _, it ->
-            SwipeToDelete({ scope.launch(Dispatchers.IO) {
-                AppDatabase.getDao().deleteLog(it)
-                logs.value = AppDatabase.getDao().getExerciseLogs(it.exerciseId)
-            }}) {
-                Card(modifier = Modifier.wrapContentSize(), border = BorderStroke(Dp.Hairline, Color.Yellow)) {
-                    Column(modifier = Modifier.fillMaxWidth()) {
-                        Row(modifier = Modifier.fillMaxWidth().padding(7.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text(it.date.asFormattedString(), fontSize = 22.sp, color = Color.White)
-                            Text(
-                                text = ExerciseLogData.NOTE.getter(it).ifEmpty { ExerciseLogData.NOTE.label },
-                                color = Color.White,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(40.dp)
-                                    .padding(start = 15.dp)
-                                    .border(Dp.Hairline, Color.White)
-                                    .wrapContentHeight(align = Alignment.CenterVertically)
-                                    .padding(horizontal = 5.dp)
-                                    .clickable {
-                                        showEditLogDialog.value = Pair(ExerciseLogData.NOTE, it)
-                                    },
-                            )
-                        }
-                        Row(modifier = Modifier.fillMaxWidth().padding(7.dp), horizontalArrangement = Arrangement.SpaceAround) {
-                            ExerciseLogData.entries.filter { it != ExerciseLogData.NOTE }.forEach { type ->
-                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Text(type.label, color = Color.White)
-                                    Text(
-                                        text = type.getter(it),
-                                        color = Color.White,
-                                        textAlign = TextAlign.Center,
-                                        modifier = Modifier
-                                            .width(85.dp)
-                                            .height(40.dp)
-                                            .padding(horizontal = 2.dp)
-                                            .border(Dp.Hairline, Color.White)
-                                            .wrapContentHeight(align = Alignment.CenterVertically)
-                                            .clickable {
-                                                showEditLogDialog.value = Pair(type, it)
-                                            },
-                                    )
-                                }
-                            }
+    LazyCardColumn(
+        data = logs.value.sortedByDescending { it.date },
+        key = { _, log -> log.id },
+        onDelete = {
+            scope.launch(Dispatchers.IO) {
+            AppDatabase.getDao().deleteLog(it)
+            logs.value = AppDatabase.getDao().getExerciseLogs(it.exerciseId)
+        }}) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Row(modifier = Modifier.fillMaxWidth().padding(7.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(it.date.utcToLocalFormattedString(), fontSize = 22.sp, color = Color.White)
+                Spacer(Modifier.padding(horizontal = 3.dp))
+                ExerciseDataEntryField(ExerciseLogData.NOTE.getter(it).ifEmpty { ExerciseLogData.NOTE.label }, Modifier.fillMaxWidth()) {
+                    showEditLogDialog.value = Pair(ExerciseLogData.NOTE, it)
+                }
+            }
+            Row(modifier = Modifier.fillMaxWidth().padding(7.dp), horizontalArrangement = Arrangement.SpaceAround) {
+                nonNoteDataTypes.forEach { type ->
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(type.label, color = Color.White)
+                        ExerciseDataEntryField(type.getter(it), Modifier.width(85.dp)) {
+                            showEditLogDialog.value = Pair(type, it)
                         }
                     }
                 }
@@ -269,18 +240,17 @@ private fun ExerciseTags(tags: MutableState<List<Tag>>, scope: CoroutineScope) {
         }
     }
 
-    Column(modifier = Modifier.fillMaxHeight().verticalScroll(rememberScrollState())) {
-        for (tag in tags.value) {
-            SwipeToDelete({ scope.launch(Dispatchers.IO) {
-                AppDatabase.getDao().deleteTag(tag)
-                tags.value = AppDatabase.getDao().getExerciseTags(tag.exerciseId)
-            }}) {
-                Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), onClick = { showEditLogDialog.value = tag }) {
-                    Text(tag.tag, fontSize = 22.sp, modifier = Modifier.padding(3.dp))
-                }
+    LazyCardColumn(
+        data = tags.value,
+        key = { _, tag -> tag.id },
+        onDelete = {
+            scope.launch(Dispatchers.IO) {
+                AppDatabase.getDao().deleteTag(it)
+                tags.value = AppDatabase.getDao().getExerciseTags(it.exerciseId)
             }
-        }
-    }
+        },
+        cardClick = { showEditLogDialog.value = it }
+    ) { Text(it.tag, fontSize = 22.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp)) }
 }
 
 @Composable

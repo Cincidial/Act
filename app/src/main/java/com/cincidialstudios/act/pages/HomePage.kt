@@ -20,7 +20,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
@@ -28,7 +27,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -43,7 +41,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.cincidialstudios.act.R
-import com.cincidialstudios.act.asFormattedString
+import com.cincidialstudios.act.utcToLocalFormattedString
 import com.cincidialstudios.act.controls.EntryDialog
 import com.cincidialstudios.act.controls.SwipeToDelete
 import com.cincidialstudios.act.db.AppDatabase
@@ -149,7 +147,7 @@ private fun Routines(routines: MutableState<Map<Routine, List<Tag>>>, selectedTa
                     Column(modifier = Modifier.fillMaxWidth()) {
                         Row(modifier = Modifier.fillMaxWidth().padding(7.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text(pair.first.name, fontSize = 22.sp)
-                            Text(pair.first.lastCompleteDate.asFormattedString(), fontSize = 20.sp)
+                            Text(pair.first.lastCompleteDate.utcToLocalFormattedString(), fontSize = 20.sp)
                         }
                         FlowRow(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
                             for (tag in pair.second.map { it.tag }.distinct()) {
@@ -184,7 +182,7 @@ private fun Exercises(exercises: MutableState<List<Dao.GetAllExercisesWithTagsAn
                     Column(modifier = Modifier.fillMaxWidth()) {
                         Row(modifier = Modifier.fillMaxWidth().padding(7.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text(pair.first.name, fontSize = 22.sp)
-                            Text(pair.first.date?.asFormattedString() ?: "Never", fontSize = 20.sp)
+                            Text(pair.first.date?.utcToLocalFormattedString() ?: "Never", fontSize = 20.sp)
                         }
                         FlowRow(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
                             for (tag in pair.second) {
