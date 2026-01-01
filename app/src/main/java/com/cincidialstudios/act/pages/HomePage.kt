@@ -10,8 +10,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentSize
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -41,8 +39,8 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.cincidialstudios.act.R
-import com.cincidialstudios.act.utcToLocalFormattedString
 import com.cincidialstudios.act.controls.EntryDialog
+import com.cincidialstudios.act.controls.LazyCardColumn
 import com.cincidialstudios.act.controls.SwipeToDelete
 import com.cincidialstudios.act.db.AppDatabase
 import com.cincidialstudios.act.db.Dao
@@ -50,6 +48,7 @@ import com.cincidialstudios.act.db.Exercise
 import com.cincidialstudios.act.db.Routine
 import com.cincidialstudios.act.db.Tag
 import com.cincidialstudios.act.utcNow
+import com.cincidialstudios.act.utcToLocalFormattedString
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -99,28 +98,30 @@ fun HomePage(onNavigateToRoutine: (id: Int) -> Unit, onNavigateToExercise: (id: 
                 }
             }
         ) { innerPadding ->
-            when (currentTab) {
-                HomeTabs.ROUTINES -> Routines(routines, selectedTags, scope, onNavigateToRoutine, Modifier.padding(innerPadding))
-                HomeTabs.EXERCISES -> Exercises(exercises, selectedTags, scope, onNavigateToExercise, Modifier.padding(innerPadding))
-                HomeTabs.TAGS -> Filtering(tags, Modifier.padding(innerPadding))
-            }
+            Column(Modifier.padding(innerPadding)) {
+                when (currentTab) {
+                    HomeTabs.ROUTINES -> Routines(routines, selectedTags, scope, onNavigateToRoutine)
+                    HomeTabs.EXERCISES -> Exercises(exercises, selectedTags, scope, onNavigateToExercise)
+                    HomeTabs.TAGS -> Filtering(tags)
+                }
 
-            if (showNewItemDialog.value) {
-                EntryDialog("Add ${currentTab.label}", "", KeyboardOptions(capitalization = KeyboardCapitalization.Words), { showNewItemDialog.value = false }) {
-                    showNewItemDialog.value = false
+                if (showNewItemDialog.value) {
+                    EntryDialog("Add ${currentTab.label}", "", KeyboardOptions(capitalization = KeyboardCapitalization.Words), { showNewItemDialog.value = false }) {
+                        showNewItemDialog.value = false
 
-                    if (!it.isEmpty()) {
-                        scope.launch(Dispatchers.IO) {
-                            when (currentTab) {
-                                HomeTabs.ROUTINES -> {
-                                    AppDatabase.getDao().insertRoutine(Routine(0, it, "", utcNow()))
-                                    routines.value = AppDatabase.getDao().getAllRoutinesWithExerciseTags()
+                        if (!it.isEmpty()) {
+                            scope.launch(Dispatchers.IO) {
+                                when (currentTab) {
+                                    HomeTabs.ROUTINES -> {
+                                        AppDatabase.getDao().insertRoutine(Routine(0, it, "", utcNow()))
+                                        routines.value = AppDatabase.getDao().getAllRoutinesWithExerciseTags()
+                                    }
+                                    HomeTabs.EXERCISES -> {
+                                        AppDatabase.getDao().insertExercise(Exercise(0, it))
+                                        exercises.value = AppDatabase.getDao().getAllExercisesWithTagsAndLastDate()
+                                    }
+                                    HomeTabs.TAGS -> {}
                                 }
-                                HomeTabs.EXERCISES -> {
-                                    AppDatabase.getDao().insertExercise(Exercise(0, it))
-                                    exercises.value = AppDatabase.getDao().getAllExercisesWithTagsAndLastDate()
-                                }
-                                HomeTabs.TAGS -> {}
                             }
                         }
                     }
@@ -131,13 +132,13 @@ fun HomePage(onNavigateToRoutine: (id: Int) -> Unit, onNavigateToExercise: (id: 
 }
 
 @Composable
-private fun Routines(routines: MutableState<Map<Routine, List<Tag>>>, selectedTags: HashSet<String>, scope: CoroutineScope, onNavigateToRoutine: (id: Int) -> Unit, modifier: Modifier) {
+private fun Routines(routines: MutableState<Map<Routine, List<Tag>>>, selectedTags: HashSet<String>, scope: CoroutineScope, onNavigateToRoutine: (id: Int) -> Unit) {
     val data = routines.value
         .toList()
         .sortedByDescending { (routine, _) -> routine.lastCompleteDate }
         .filter { pair -> selectedTags.isEmpty() || pair.second.any { it.tag in selectedTags } }
 
-    Column(modifier = modifier.fillMaxHeight().verticalScroll(rememberScrollState())) {
+    Column(modifier = Modifier.fillMaxHeight().verticalScroll(rememberScrollState())) {
         for (pair in data) {
             SwipeToDelete({ scope.launch(Dispatchers.IO) {
                 AppDatabase.getDao().deleteRoutine(pair.first)
@@ -162,7 +163,7 @@ private fun Routines(routines: MutableState<Map<Routine, List<Tag>>>, selectedTa
 }
 
 @Composable
-private fun Exercises(exercises: MutableState<List<Dao.GetAllExercisesWithTagsAndLastDateResult>>, selectedTags: HashSet<String>, scope: CoroutineScope, onNavigateToExercise: (id: Int) -> Unit, modifier: Modifier) {
+private fun Exercises(exercises: MutableState<List<Dao.GetAllExercisesWithTagsAndLastDateResult>>, selectedTags: HashSet<String>, scope: CoroutineScope, onNavigateToExercise: (id: Int) -> Unit) {
     val data = exercises.value
         .sortedByDescending { it.date }
         .groupBy { it.id }
@@ -172,24 +173,25 @@ private fun Exercises(exercises: MutableState<List<Dao.GetAllExercisesWithTagsAn
         ) }
         .filter { pair -> selectedTags.isEmpty() || pair.second.any { it in selectedTags } }
 
-    LazyColumn(modifier = modifier.fillMaxHeight()) {
-        itemsIndexed(data, key = { _, pair -> pair.first.id }) { _, pair ->
-            SwipeToDelete({ scope.launch(Dispatchers.IO) {
-                AppDatabase.getDao().deleteExercise(Exercise(pair.first.id, pair.first.name))
+    LazyCardColumn(
+        data = data,
+        key = { _, pair -> pair.first.id },
+        onDelete = {
+            scope.launch(Dispatchers.IO) {
+                AppDatabase.getDao().deleteExercise(Exercise(it.first.id, it.first.name))
                 exercises.value = AppDatabase.getDao().getAllExercisesWithTagsAndLastDate()
-            } }) {
-                Card(modifier = Modifier.wrapContentSize().padding(3.dp), shape = RoundedCornerShape(16.dp), onClick = { onNavigateToExercise(pair.first.id) }) {
-                    Column(modifier = Modifier.fillMaxWidth()) {
-                        Row(modifier = Modifier.fillMaxWidth().padding(7.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text(pair.first.name, fontSize = 22.sp)
-                            Text(pair.first.date?.utcToLocalFormattedString() ?: "Never", fontSize = 20.sp)
-                        }
-                        FlowRow(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-                            for (tag in pair.second) {
-                                FilterChip(enabled = false, selected = tag in selectedTags, onClick = { onNavigateToExercise(pair.first.id) }, label = { Text(tag) })
-                            }
-                        }
-                    }
+            }
+        },
+        cardClick = { onNavigateToExercise(it.first.id) }
+    ) { pair ->
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Row(modifier = Modifier.fillMaxWidth().padding(7.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text(pair.first.name, fontSize = 22.sp)
+                Text(pair.first.date?.utcToLocalFormattedString() ?: "Never", fontSize = 20.sp)
+            }
+            FlowRow(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                for (tag in pair.second) {
+                    FilterChip(enabled = false, selected = tag in selectedTags, onClick = { onNavigateToExercise(pair.first.id) }, label = { Text(tag) })
                 }
             }
         }
@@ -197,8 +199,8 @@ private fun Exercises(exercises: MutableState<List<Dao.GetAllExercisesWithTagsAn
 }
 
 @Composable
-private fun Filtering(tags: SnapshotStateList<Pair<String, Boolean>>, modifier: Modifier) {
-    FlowRow(modifier = modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
+private fun Filtering(tags: SnapshotStateList<Pair<String, Boolean>>) {
+    FlowRow(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
         tags.forEachIndexed { i, pair ->
             FilterChip(
                 selected = pair.second,
