@@ -18,7 +18,6 @@ import androidx.compose.ui.unit.dp
 fun ExerciseDataEntryField(text: String, modifier: Modifier, onClick: () -> Unit) {
     Text(
         text = text,
-        color = Color.White,
         textAlign = TextAlign.Center,
         modifier = modifier
             .height(40.dp)

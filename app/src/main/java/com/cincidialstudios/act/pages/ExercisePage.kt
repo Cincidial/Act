@@ -27,7 +27,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -197,7 +196,7 @@ private fun ExerciseLogs(logs: MutableState<List<Log>>, scope: CoroutineScope) {
         }) {
         Column(modifier = Modifier.fillMaxWidth()) {
             Row(modifier = Modifier.fillMaxWidth().padding(bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(it.date.utcToLocalFormattedString(), fontSize = 22.sp, color = Color.White)
+                Text(it.date.utcToLocalFormattedString(), fontSize = 22.sp)
                 Spacer(Modifier.padding(horizontal = 3.dp))
                 ExerciseDataEntryField(ExerciseLogData.NOTE.getter(it).ifEmpty { ExerciseLogData.NOTE.label }, Modifier.fillMaxWidth()) {
                     showEditLogDialog.value = Pair(ExerciseLogData.NOTE, it)
@@ -206,7 +205,7 @@ private fun ExerciseLogs(logs: MutableState<List<Log>>, scope: CoroutineScope) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceAround) {
                 nonNoteDataTypes.forEach { type ->
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(type.label, color = Color.White)
+                        Text(type.label)
                         ExerciseDataEntryField(type.getter(it), Modifier.width(85.dp)) {
                             showEditLogDialog.value = Pair(type, it)
                         }
