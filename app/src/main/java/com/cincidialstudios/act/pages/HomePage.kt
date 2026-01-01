@@ -138,24 +138,25 @@ private fun Routines(routines: MutableState<Map<Routine, List<Tag>>>, selectedTa
         .sortedByDescending { (routine, _) -> routine.lastCompleteDate }
         .filter { pair -> selectedTags.isEmpty() || pair.second.any { it.tag in selectedTags } }
 
-    Column(modifier = Modifier.fillMaxHeight().verticalScroll(rememberScrollState())) {
-        for (pair in data) {
-            SwipeToDelete({ scope.launch(Dispatchers.IO) {
-                AppDatabase.getDao().deleteRoutine(pair.first)
+    LazyCardColumn(
+        data = data,
+        key = { _, pair -> pair.first.id },
+        onDelete = {
+            scope.launch(Dispatchers.IO) {
+                AppDatabase.getDao().deleteRoutine(it.first)
                 routines.value = AppDatabase.getDao().getAllRoutinesWithExerciseTags()
-            } }) {
-                Card(modifier = Modifier.wrapContentSize().padding(3.dp), shape = RoundedCornerShape(16.dp), onClick = { onNavigateToRoutine(pair.first.id) }) {
-                    Column(modifier = Modifier.fillMaxWidth()) {
-                        Row(modifier = Modifier.fillMaxWidth().padding(7.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text(pair.first.name, fontSize = 22.sp)
-                            Text(pair.first.lastCompleteDate.utcToLocalFormattedString(), fontSize = 20.sp)
-                        }
-                        FlowRow(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-                            for (tag in pair.second.map { it.tag }.distinct()) {
-                                FilterChip(enabled = false, selected = tag in selectedTags, onClick = {}, label = { Text(tag) })
-                            }
-                        }
-                    }
+            }
+        },
+        cardClick = { onNavigateToRoutine(it.first.id) }
+    ) { pair ->
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Row(modifier = Modifier.fillMaxWidth().padding(7.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text(pair.first.name, fontSize = 22.sp)
+                Text(pair.first.lastCompleteDate.utcToLocalFormattedString(), fontSize = 20.sp)
+            }
+            FlowRow(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                for (tag in pair.second.map { it.tag }.distinct()) {
+                    FilterChip(enabled = false, selected = tag in selectedTags, onClick = {}, label = { Text(tag) })
                 }
             }
         }
