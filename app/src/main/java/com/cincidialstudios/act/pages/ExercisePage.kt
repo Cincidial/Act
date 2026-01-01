@@ -5,17 +5,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Card
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
@@ -44,7 +39,6 @@ import com.cincidialstudios.act.R
 import com.cincidialstudios.act.controls.EntryDialog
 import com.cincidialstudios.act.controls.ExerciseDataEntryField
 import com.cincidialstudios.act.controls.LazyCardColumn
-import com.cincidialstudios.act.controls.SwipeToDelete
 import com.cincidialstudios.act.db.AppDatabase
 import com.cincidialstudios.act.db.Exercise
 import com.cincidialstudios.act.db.Log
@@ -197,18 +191,19 @@ private fun ExerciseLogs(logs: MutableState<List<Log>>, scope: CoroutineScope) {
         key = { _, log -> log.id },
         onDelete = {
             scope.launch(Dispatchers.IO) {
-            AppDatabase.getDao().deleteLog(it)
-            logs.value = AppDatabase.getDao().getExerciseLogs(it.exerciseId)
-        }}) {
+                AppDatabase.getDao().deleteLog(it)
+                logs.value = AppDatabase.getDao().getExerciseLogs(it.exerciseId)
+            }
+        }) {
         Column(modifier = Modifier.fillMaxWidth()) {
-            Row(modifier = Modifier.fillMaxWidth().padding(7.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(modifier = Modifier.fillMaxWidth().padding(bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(it.date.utcToLocalFormattedString(), fontSize = 22.sp, color = Color.White)
                 Spacer(Modifier.padding(horizontal = 3.dp))
                 ExerciseDataEntryField(ExerciseLogData.NOTE.getter(it).ifEmpty { ExerciseLogData.NOTE.label }, Modifier.fillMaxWidth()) {
                     showEditLogDialog.value = Pair(ExerciseLogData.NOTE, it)
                 }
             }
-            Row(modifier = Modifier.fillMaxWidth().padding(7.dp), horizontalArrangement = Arrangement.SpaceAround) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceAround) {
                 nonNoteDataTypes.forEach { type ->
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(type.label, color = Color.White)
@@ -250,7 +245,7 @@ private fun ExerciseTags(tags: MutableState<List<Tag>>, scope: CoroutineScope) {
             }
         },
         cardClick = { showEditLogDialog.value = it }
-    ) { Text(it.tag, fontSize = 22.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp)) }
+    ) { Text(it.tag, fontSize = 22.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth()) }
 }
 
 @Composable
@@ -271,16 +266,15 @@ private fun ExerciseNotes(notes: MutableState<List<Note>>, scope: CoroutineScope
         }
     }
 
-    Column(modifier = Modifier.fillMaxHeight().verticalScroll(rememberScrollState())) {
-        for (note in notes.value) {
-            SwipeToDelete({ scope.launch(Dispatchers.IO) {
-                AppDatabase.getDao().deleteNote(note)
-                notes.value = AppDatabase.getDao().getExerciseNotes(note.exerciseId)
-            }}) {
-                Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), onClick = { showEditLogDialog.value = note }) {
-                    Text(note.note, fontSize = 22.sp, modifier = Modifier.padding(3.dp))
-                }
+    LazyCardColumn(
+        data = notes.value,
+        key = { _, note -> note.id },
+        onDelete = {
+            scope.launch(Dispatchers.IO) {
+                AppDatabase.getDao().deleteNote(it)
+                notes.value = AppDatabase.getDao().getExerciseNotes(it.exerciseId)
             }
-        }
-    }
+        },
+        cardClick = { showEditLogDialog.value = it }
+    ) { Text(it.note, fontSize = 22.sp, modifier = Modifier.fillMaxWidth()) }
 }
