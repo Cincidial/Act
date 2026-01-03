@@ -80,6 +80,7 @@ interface Dao {
     suspend fun getRoutine(id: Int) : Routine
 
     data class GetRoutineExercisesResult(
+        val mappingId: Int,
         val exerciseId: Int,
         val name: String,
         val date: LocalDateTime?,
@@ -91,7 +92,8 @@ interface Dao {
         val tag: String?
     )
     @Query(""" 
-        SELECT Exercise.id AS exerciseId,
+        SELECT RoutineExerciseMap.id AS mappingId,
+            Exercise.id AS exerciseId,
             Exercise.name,
             Log.date,
             Log.note,

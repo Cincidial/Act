@@ -5,21 +5,30 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Card
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.vectorResource
@@ -92,7 +101,7 @@ fun RoutinePage(data: RoutinePageData, onNavigateToExercise: (Int) -> Unit) {
 
             LazyCardColumn(
                 data = data,
-                key = { _, pair -> pair.first.exerciseId },
+                key = { _, pair -> pair.first.mappingId },
                 onDelete = {
                     scope.launch(Dispatchers.IO) {
                         AppDatabase.getDao().deleteRoutineExerciseMapping(routine.value.id, it.first.exerciseId)
@@ -114,8 +123,13 @@ fun RoutinePage(data: RoutinePageData, onNavigateToExercise: (Int) -> Unit) {
             }
 
             if (showNewItemDialog.value) {
-                // Show a dialog to select an exercise here
-                showNewItemDialog.value = false
+                ExerciseSelectorDialog(exerciseSelection, { showNewItemDialog.value = false }) {
+                    scope.launch(Dispatchers.IO) {
+                        AppDatabase.getDao().insertRoutineExerciseMapping(RoutineExerciseMap(0, routine.value.id, it))
+                        exercises.value = AppDatabase.getDao().getRoutineExercises(routine.value.id)
+                        showNewItemDialog.value = false
+                    }
+                }
             }
         }
     }
@@ -123,7 +137,55 @@ fun RoutinePage(data: RoutinePageData, onNavigateToExercise: (Int) -> Unit) {
 
 @Composable
 private fun ExerciseSelectorDialog(selection: List<Dao.GetAllExercisesWithTagsAndLastDateResult>, onDismiss: () -> Unit, onSelect: (exerciseId: Int) -> Unit) {
-    Dialog(onDismissRequest = onDismiss) {
+    var searchQuery by rememberSaveable { mutableStateOf("") }
+    val data = selection
+        .groupBy { it.id }
+        .map { (_, value) -> Pair(
+            value[0],
+            value.filter { it.tag != null }.map { it.tag!! }.distinct()
+        ) }
+        .filter { (exercise, tags) ->
+            searchQuery.isBlank() ||
+            exercise.name.contains(searchQuery, ignoreCase = true) ||
+            tags.any { it.contains(searchQuery, ignoreCase = true) }
+        }
 
+    Dialog(onDismissRequest = onDismiss) {
+        Card(modifier = Modifier.fillMaxWidth().fillMaxHeight(0.8f)) {
+            Column {
+                OutlinedTextField(
+                    value = searchQuery,
+                    onValueChange = { searchQuery = it },
+                    modifier = Modifier.fillMaxWidth().padding(8.dp),
+                    label = { Text("Search") },
+                    leadingIcon = { Icon(ImageVector.vectorResource(R.drawable.search), contentDescription = "Search") },
+                    trailingIcon = {
+                        if (searchQuery.isNotEmpty()) {
+                            IconButton(onClick = { searchQuery = "" }) {
+                                Icon(ImageVector.vectorResource(R.drawable.clear_search), contentDescription = "Clear")
+                            }
+                        }
+                    },
+                    singleLine = true
+                )
+
+                LazyColumn {
+                    items(data) { (exercise, tags) ->
+                        Card(modifier = Modifier.fillMaxWidth().padding(8.dp).clickable { onSelect(exercise.id) }) {
+                            Column(modifier = Modifier.padding(16.dp)) {
+                                Text(text = exercise.name, fontSize = 18.sp)
+                                if (tags.isNotEmpty()) {
+                                    FlowRow(modifier = Modifier.padding(top = 4.dp)) {
+                                        tags.forEach { tag ->
+                                            FilterChip(enabled = false, selected = false, onClick = { onSelect(exercise.id) }, label = { Text(tag) })
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 }
