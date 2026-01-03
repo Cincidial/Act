@@ -1,13 +1,16 @@
 package com.cincidialstudios.act.pages
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -28,11 +31,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -151,7 +158,7 @@ private fun ExerciseSelectorDialog(selection: List<Dao.GetAllExercisesWithTagsAn
         }
 
     Dialog(onDismissRequest = onDismiss) {
-        Card(modifier = Modifier.fillMaxWidth().fillMaxHeight(0.8f)) {
+        Card(modifier = Modifier.fillMaxWidth().fillMaxHeight(0.75f)) {
             Column {
                 OutlinedTextField(
                     value = searchQuery,
@@ -169,15 +176,22 @@ private fun ExerciseSelectorDialog(selection: List<Dao.GetAllExercisesWithTagsAn
                     singleLine = true
                 )
 
-                LazyColumn {
+                LazyColumn(modifier = Modifier.padding(horizontal = 8.dp)) {
                     items(data) { (exercise, tags) ->
-                        Card(modifier = Modifier.fillMaxWidth().padding(8.dp).clickable { onSelect(exercise.id) }) {
-                            Column(modifier = Modifier.padding(16.dp)) {
-                                Text(text = exercise.name, fontSize = 18.sp)
-                                if (tags.isNotEmpty()) {
-                                    FlowRow(modifier = Modifier.padding(top = 4.dp)) {
-                                        tags.forEach { tag ->
-                                            TagText(tag)
+                        Card(modifier = Modifier.fillMaxWidth().padding(vertical = 7.dp),
+                            shape = RectangleShape,
+                            border = BorderStroke(Dp.Hairline, Color.Green),
+                            onClick = { onSelect(exercise.id) }) {
+                            Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp).padding(7.dp)) {
+                                Column(modifier = Modifier.fillMaxWidth()) {
+                                    Row(modifier = Modifier.fillMaxWidth().padding(7.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                                        Text(exercise.name, fontSize = 22.sp)
+                                    }
+                                    if (tags.isNotEmpty()) {
+                                        FlowRow(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                                            tags.forEach { tag ->
+                                                TagText(tag)
+                                            }
                                         }
                                     }
                                 }
