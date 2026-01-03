@@ -19,7 +19,7 @@ import androidx.compose.ui.unit.dp
 
 @Composable
 inline fun<T> LazyCardColumn(data: List<T>, noinline key: ((Int, T) -> Any)?, noinline onDelete: (T) -> Unit, crossinline cardClick: (T) -> Unit = {}, crossinline composable: @Composable (T) -> Unit) {
-    LazyColumn(modifier = Modifier.fillMaxHeight()) {
+    LazyColumn(modifier = Modifier.fillMaxHeight().padding(horizontal = 8.dp)) {
         itemsIndexed(data, key = key) { _, it ->
             SwipeToDelete({ onDelete(it) }) {
                 Card(modifier = Modifier.fillMaxWidth().padding(vertical = 7.dp),
