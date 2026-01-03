@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.sp
 import com.cincidialstudios.act.R
 import com.cincidialstudios.act.controls.EntryDialog
 import com.cincidialstudios.act.controls.LazyCardColumn
+import com.cincidialstudios.act.controls.TagText
 import com.cincidialstudios.act.db.AppDatabase
 import com.cincidialstudios.act.db.Dao
 import com.cincidialstudios.act.db.Exercise
@@ -162,7 +163,7 @@ private fun Routines(routines: MutableState<Map<Routine, List<Tag>>>, searchQuer
             }
             FlowRow(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
                 for (tag in pair.second.map { it.tag }.distinct()) {
-                    FilterChip(enabled = false, selected = false, onClick = { onNavigateToRoutine(pair.first.id) }, label = { Text(tag) })
+                    TagText(tag)
                 }
             }
         }
@@ -202,7 +203,7 @@ private fun Exercises(exercises: MutableState<List<Dao.GetAllExercisesWithTagsAn
             }
             FlowRow(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
                 for (tag in pair.second) {
-                    FilterChip(enabled = false, selected = false, onClick = { onNavigateToExercise(pair.first.id) }, label = { Text(tag) })
+                    TagText(tag)
                 }
             }
         }

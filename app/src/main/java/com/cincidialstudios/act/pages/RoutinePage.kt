@@ -14,7 +14,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Card
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -40,6 +39,7 @@ import androidx.compose.ui.window.Dialog
 import com.cincidialstudios.act.R
 import com.cincidialstudios.act.controls.EntryDialog
 import com.cincidialstudios.act.controls.LazyCardColumn
+import com.cincidialstudios.act.controls.TagText
 import com.cincidialstudios.act.db.AppDatabase
 import com.cincidialstudios.act.db.Dao
 import com.cincidialstudios.act.db.Routine
@@ -116,7 +116,7 @@ fun RoutinePage(data: RoutinePageData, onNavigateToExercise: (Int) -> Unit) {
                     }
                     FlowRow(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
                         for (tag in pair.second) {
-                            FilterChip(enabled = false, selected = false, onClick = { onNavigateToExercise(pair.first.exerciseId) }, label = { Text(tag) })
+                            TagText(tag)
                         }
                     }
                 }
@@ -177,7 +177,7 @@ private fun ExerciseSelectorDialog(selection: List<Dao.GetAllExercisesWithTagsAn
                                 if (tags.isNotEmpty()) {
                                     FlowRow(modifier = Modifier.padding(top = 4.dp)) {
                                         tags.forEach { tag ->
-                                            FilterChip(enabled = false, selected = false, onClick = { onSelect(exercise.id) }, label = { Text(tag) })
+                                            TagText(tag)
                                         }
                                     }
                                 }
