@@ -4,20 +4,16 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.wrapContentSize
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Card
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
@@ -25,13 +21,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.vectorResource
@@ -41,7 +35,6 @@ import androidx.compose.ui.unit.sp
 import com.cincidialstudios.act.R
 import com.cincidialstudios.act.controls.EntryDialog
 import com.cincidialstudios.act.controls.LazyCardColumn
-import com.cincidialstudios.act.controls.SwipeToDelete
 import com.cincidialstudios.act.db.AppDatabase
 import com.cincidialstudios.act.db.Dao
 import com.cincidialstudios.act.db.Exercise
@@ -58,8 +51,7 @@ import kotlinx.serialization.Serializable
 
 private enum class HomeTabs(val label: String, val icon: Int) {
     ROUTINES("Routine", R.drawable.routine),
-    EXERCISES("Exercise", R.drawable.exercise),
-    TAGS("Filter", R.drawable.tag)
+    EXERCISES("Exercise", R.drawable.exercise)
 }
 
 @Composable
@@ -69,13 +61,11 @@ fun HomePage(onNavigateToRoutine: (id: Int) -> Unit, onNavigateToExercise: (id: 
     val showNewItemDialog = remember { mutableStateOf(false) }
     val routines = remember { mutableStateOf(mapOf<Routine, List<Tag>>()) }
     val exercises = remember { mutableStateOf(listOf<Dao.GetAllExercisesWithTagsAndLastDateResult>()) }
-    val tags = remember { mutableStateListOf<Pair<String, Boolean>>() }
-    val selectedTags = tags.filter { it.second }.map { it.first }.distinct().toHashSet()
+    var searchQuery by rememberSaveable { mutableStateOf("") }
 
     LaunchedEffect(Unit) {
         routines.value = AppDatabase.getDao().getAllRoutinesWithExerciseTags()
         exercises.value = AppDatabase.getDao().getAllExercisesWithTagsAndLastDate()
-        tags.addAll(AppDatabase.getDao().getAllTags().map { Pair(it, false) })
     }
 
     NavigationSuiteScaffold(navigationSuiteItems = {
@@ -91,18 +81,31 @@ fun HomePage(onNavigateToRoutine: (id: Int) -> Unit, onNavigateToExercise: (id: 
     ) {
         Scaffold(modifier = Modifier.fillMaxSize(),
             floatingActionButton = {
-                if (currentTab != HomeTabs.TAGS) {
-                    FloatingActionButton(modifier = Modifier.size(50.dp), onClick = { showNewItemDialog.value = true }) {
-                        Icon(ImageVector.vectorResource(R.drawable.float_add), "New")
-                    }
+                FloatingActionButton(modifier = Modifier.size(50.dp), onClick = { showNewItemDialog.value = true }) {
+                    Icon(ImageVector.vectorResource(R.drawable.float_add), "New")
                 }
             }
         ) { innerPadding ->
             Column(Modifier.padding(innerPadding)) {
+                OutlinedTextField(
+                    value = searchQuery,
+                    onValueChange = { searchQuery = it },
+                    modifier = Modifier.fillMaxWidth().padding(8.dp),
+                    label = { Text("Search") },
+                    leadingIcon = { Icon(ImageVector.vectorResource(R.drawable.search), contentDescription = "Search") },
+                    trailingIcon = {
+                        if (searchQuery.isNotEmpty()) {
+                            IconButton(onClick = { searchQuery = "" }) {
+                                Icon(ImageVector.vectorResource(R.drawable.clear_search), contentDescription = "Clear")
+                            }
+                        }
+                    },
+                    singleLine = true
+                )
+
                 when (currentTab) {
-                    HomeTabs.ROUTINES -> Routines(routines, selectedTags, scope, onNavigateToRoutine)
-                    HomeTabs.EXERCISES -> Exercises(exercises, selectedTags, scope, onNavigateToExercise)
-                    HomeTabs.TAGS -> Filtering(tags)
+                    HomeTabs.ROUTINES -> Routines(routines, searchQuery, scope, onNavigateToRoutine)
+                    HomeTabs.EXERCISES -> Exercises(exercises, searchQuery, scope, onNavigateToExercise)
                 }
 
                 if (showNewItemDialog.value) {
@@ -120,7 +123,6 @@ fun HomePage(onNavigateToRoutine: (id: Int) -> Unit, onNavigateToExercise: (id: 
                                         AppDatabase.getDao().insertExercise(Exercise(0, it))
                                         exercises.value = AppDatabase.getDao().getAllExercisesWithTagsAndLastDate()
                                     }
-                                    HomeTabs.TAGS -> {}
                                 }
                             }
                         }
@@ -132,11 +134,15 @@ fun HomePage(onNavigateToRoutine: (id: Int) -> Unit, onNavigateToExercise: (id: 
 }
 
 @Composable
-private fun Routines(routines: MutableState<Map<Routine, List<Tag>>>, selectedTags: HashSet<String>, scope: CoroutineScope, onNavigateToRoutine: (id: Int) -> Unit) {
+private fun Routines(routines: MutableState<Map<Routine, List<Tag>>>, searchQuery: String, scope: CoroutineScope, onNavigateToRoutine: (id: Int) -> Unit) {
     val data = routines.value
         .toList()
         .sortedByDescending { (routine, _) -> routine.lastCompleteDate }
-        .filter { pair -> selectedTags.isEmpty() || pair.second.any { it.tag in selectedTags } }
+        .filter { (routine, tags) ->
+            searchQuery.isBlank() ||
+            routine.name.contains(searchQuery, ignoreCase = true) ||
+            tags.any { it.tag.contains(searchQuery, ignoreCase = true) }
+        }
 
     LazyCardColumn(
         data = data,
@@ -156,7 +162,7 @@ private fun Routines(routines: MutableState<Map<Routine, List<Tag>>>, selectedTa
             }
             FlowRow(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
                 for (tag in pair.second.map { it.tag }.distinct()) {
-                    FilterChip(enabled = false, selected = tag in selectedTags, onClick = {}, label = { Text(tag) })
+                    FilterChip(enabled = false, selected = false, onClick = { onNavigateToRoutine(pair.first.id) }, label = { Text(tag) })
                 }
             }
         }
@@ -164,7 +170,7 @@ private fun Routines(routines: MutableState<Map<Routine, List<Tag>>>, selectedTa
 }
 
 @Composable
-private fun Exercises(exercises: MutableState<List<Dao.GetAllExercisesWithTagsAndLastDateResult>>, selectedTags: HashSet<String>, scope: CoroutineScope, onNavigateToExercise: (id: Int) -> Unit) {
+private fun Exercises(exercises: MutableState<List<Dao.GetAllExercisesWithTagsAndLastDateResult>>, searchQuery: String, scope: CoroutineScope, onNavigateToExercise: (id: Int) -> Unit) {
     val data = exercises.value
         .sortedByDescending { it.date }
         .groupBy { it.id }
@@ -172,7 +178,11 @@ private fun Exercises(exercises: MutableState<List<Dao.GetAllExercisesWithTagsAn
             value[0],
             value.filter { it.tag != null }.map { it.tag!! }.distinct()
         ) }
-        .filter { pair -> selectedTags.isEmpty() || pair.second.any { it in selectedTags } }
+        .filter { (exercise, tags) ->
+            searchQuery.isBlank() ||
+            exercise.name.contains(searchQuery, ignoreCase = true) ||
+            tags.any { it.contains(searchQuery, ignoreCase = true) }
+        }
 
     LazyCardColumn(
         data = data,
@@ -192,22 +202,9 @@ private fun Exercises(exercises: MutableState<List<Dao.GetAllExercisesWithTagsAn
             }
             FlowRow(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
                 for (tag in pair.second) {
-                    FilterChip(enabled = false, selected = tag in selectedTags, onClick = { onNavigateToExercise(pair.first.id) }, label = { Text(tag) })
+                    FilterChip(enabled = false, selected = false, onClick = { onNavigateToExercise(pair.first.id) }, label = { Text(tag) })
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun Filtering(tags: SnapshotStateList<Pair<String, Boolean>>) {
-    FlowRow(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
-        tags.forEachIndexed { i, pair ->
-            FilterChip(
-                selected = pair.second,
-                onClick = { tags[i] = pair.copy(second = !pair.second) },
-                label = { Text(pair.first, fontSize = 20.sp) }
-            )
         }
     }
 }
