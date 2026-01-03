@@ -52,6 +52,7 @@ import com.cincidialstudios.act.db.Dao
 import com.cincidialstudios.act.db.Routine
 import com.cincidialstudios.act.db.RoutineExerciseMap
 import com.cincidialstudios.act.utcNow
+import com.cincidialstudios.act.utcToLocalFormattedString
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
@@ -120,6 +121,7 @@ fun RoutinePage(data: RoutinePageData, onNavigateToExercise: (Int) -> Unit) {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     Row(modifier = Modifier.fillMaxWidth().padding(7.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                         Text(pair.first.name, fontSize = 22.sp)
+                        Text(pair.first.date?.utcToLocalFormattedString() ?: "Never", fontSize = 22.sp)
                     }
                     FlowRow(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
                         for (tag in pair.second) {
