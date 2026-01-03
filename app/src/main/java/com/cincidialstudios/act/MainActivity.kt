@@ -39,7 +39,7 @@ fun ActApp() {
         composable<Home> { HomePage(
             onNavigateToRoutine = { id -> navController.navigate(route = RoutinePageData(id)) },
             onNavigateToExercise = { id -> navController.navigate(route = ExercisePageData(id)) }) }
-        composable<RoutinePageData> { x -> RoutinePage(x.toRoute()) }
+        composable<RoutinePageData> { x -> RoutinePage(x.toRoute()) { id -> navController.navigate(route = ExercisePageData(id)) } }
         composable<ExercisePageData> { x -> ExercisePage(x.toRoute()) }
     }
 }

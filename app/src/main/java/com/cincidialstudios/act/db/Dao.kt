@@ -58,8 +58,8 @@ interface Dao {
     @Delete
     suspend fun deleteLog(log: Log)
 
-    @Delete
-    suspend fun deleteRoutineExerciseMapping(mapping: RoutineExerciseMap)
+    @Query("DELETE FROM RoutineExerciseMap WHERE routineId = :routineId AND exerciseId = :exerciseId")
+    suspend fun deleteRoutineExerciseMapping(routineId: Int, exerciseId: Int)
 
     @Query("SELECT DISTINCT Tag.tag FROM Tag")
     suspend fun getAllTags() : List<String>
