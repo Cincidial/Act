@@ -151,6 +151,7 @@ interface Dao {
         SELECT Log.*
         FROM Log
         WHERE Log.exerciseId = :exerciseId
+        ORDER BY Log.date DESC
     """)
     suspend fun getExerciseLogs(exerciseId: Int) : List<Log>
 

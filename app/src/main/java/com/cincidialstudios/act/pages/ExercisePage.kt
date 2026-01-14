@@ -133,7 +133,8 @@ fun ExercisePage(data: ExercisePageData) {
                             showNewItemDialog.value = false
                             LaunchedEffect(Unit) {
                                 scope.launch(Dispatchers.IO) {
-                                    AppDatabase.getDao().insertLog(Log(0, data.id, utcNow(), 0, 0, 0f, 0, ""))
+                                    val latestLog = logs.value.firstOrNull() ?: Log(0, data.id, utcNow(), 0, 0, 0f, 0, "")
+                                    AppDatabase.getDao().insertLog(Log(0, data.id, utcNow(), latestLog.sets, latestLog.reps, latestLog.weight, latestLog.seconds, ""))
                                     logs.value = AppDatabase.getDao().getExerciseLogs(data.id)
                                 }
                             }
@@ -186,7 +187,7 @@ private fun ExerciseLogs(logs: MutableState<List<Log>>, scope: CoroutineScope) {
     }
 
     LazyCardColumn(
-        data = logs.value.sortedByDescending { it.date },
+        data = logs.value,
         key = { _, log -> log.id },
         onDelete = {
             scope.launch(Dispatchers.IO) {
