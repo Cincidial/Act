@@ -7,9 +7,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -60,7 +62,7 @@ import kotlinx.serialization.Serializable
 @Serializable data class RoutinePageData(val id: Int)
 
 @Composable
-fun RoutinePage(data: RoutinePageData, onNavigateToExercise: (Int) -> Unit) {
+fun RoutinePage(data: RoutinePageData, onNavigateToExercise: (Int) -> Unit, onNavigateBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     val showEditNameDialog = remember { mutableStateOf(false) }
     val showNewItemDialog = remember { mutableStateOf(false) }
@@ -77,8 +79,17 @@ fun RoutinePage(data: RoutinePageData, onNavigateToExercise: (Int) -> Unit) {
 
     Scaffold(modifier = Modifier.fillMaxSize(),
         floatingActionButton = {
-            FloatingActionButton(modifier = Modifier.size(50.dp), onClick = { showNewItemDialog.value = true }) {
-                Icon(ImageVector.vectorResource(R.drawable.float_add), "New")
+            Column {
+                FloatingActionButton(modifier = Modifier.size(50.dp), onClick = { scope.launch {
+                    AppDatabase.getDao().updateRoutine(routine.value.copy(lastCompleteDate = utcNow()))
+                    onNavigateBack()
+                } }) {
+                    Icon(ImageVector.vectorResource(R.drawable.outline_check_24), "Complete")
+                }
+                Spacer(modifier = Modifier.height(5.dp))
+                FloatingActionButton(modifier = Modifier.size(50.dp), onClick = { showNewItemDialog.value = true }) {
+                    Icon(ImageVector.vectorResource(R.drawable.float_add), "New")
+                }
             }
         }
     ) { innerPadding ->
