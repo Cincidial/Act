@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
@@ -48,6 +50,7 @@ import com.cincidialstudios.act.utcToLocalFormattedString
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 
 @Serializable data class ExercisePageData(val id: Int)
@@ -78,6 +81,10 @@ fun ExercisePage(data: ExercisePageData) {
     val logs = remember { mutableStateOf(listOf<Log>()) }
     val notes = remember { mutableStateOf(listOf<Note>()) }
 
+    val logsListState = rememberLazyListState()
+    val tagsListState = rememberLazyListState()
+    val notesListState = rememberLazyListState()
+
     LaunchedEffect(Unit) {
         exercise.value = AppDatabase.getDao().getExercise(data.id)
         tags.value = AppDatabase.getDao().getExerciseTags(data.id)
@@ -98,7 +105,23 @@ fun ExercisePage(data: ExercisePageData) {
     ) {
         Scaffold(modifier = Modifier.fillMaxSize(),
             floatingActionButton = {
-                FloatingActionButton(modifier = Modifier.size(50.dp), onClick = { showNewItemDialog.value = true }) {
+                FloatingActionButton(modifier = Modifier.size(50.dp), onClick = {
+                    if (currentTab == ExerciseTabs.LOGS) {
+                        scope.launch(Dispatchers.IO) {
+                            val latestLog = logs.value.firstOrNull() ?: Log(0, data.id, utcNow(), 0, 0, 0f, 0, "")
+                            AppDatabase.getDao().insertLog(Log(0, data.id, utcNow(), latestLog.sets, latestLog.reps, latestLog.weight, latestLog.seconds, ""))
+                            val newLogs = AppDatabase.getDao().getExerciseLogs(data.id)
+                            withContext(Dispatchers.Main) {
+                                logs.value = newLogs
+                                if (newLogs.isNotEmpty()) {
+                                    logsListState.animateScrollToItem(0)
+                                }
+                            }
+                        }
+                    } else {
+                        showNewItemDialog.value = true
+                    }
+                }) {
                     Icon(ImageVector.vectorResource(R.drawable.float_add), "New")
                 }
             }
@@ -122,41 +145,39 @@ fun ExercisePage(data: ExercisePageData) {
                 }
 
                 when (currentTab) {
-                    ExerciseTabs.LOGS -> ExerciseLogs(logs, scope)
-                    ExerciseTabs.TAGS -> ExerciseTags(tags, scope)
-                    ExerciseTabs.NOTES -> ExerciseNotes(notes, scope)
+                    ExerciseTabs.LOGS -> ExerciseLogs(logs, scope, logsListState)
+                    ExerciseTabs.TAGS -> ExerciseTags(tags, scope, tagsListState)
+                    ExerciseTabs.NOTES -> ExerciseNotes(notes, scope, notesListState)
                 }
 
-                if (showNewItemDialog.value) {
-                    when (currentTab) {
-                        ExerciseTabs.LOGS -> {
-                            showNewItemDialog.value = false
-                            LaunchedEffect(Unit) {
-                                scope.launch(Dispatchers.IO) {
-                                    val latestLog = logs.value.firstOrNull() ?: Log(0, data.id, utcNow(), 0, 0, 0f, 0, "")
-                                    AppDatabase.getDao().insertLog(Log(0, data.id, utcNow(), latestLog.sets, latestLog.reps, latestLog.weight, latestLog.seconds, ""))
-                                    logs.value = AppDatabase.getDao().getExerciseLogs(data.id)
-                                }
-                            }
-                        }
-                        ExerciseTabs.TAGS, ExerciseTabs.NOTES -> {
-                            EntryDialog("Add ${currentTab.label}", "", KeyboardOptions(capitalization = currentTab.capitalization), { showNewItemDialog.value = false }) {
-                                showNewItemDialog.value = false
+                if (showNewItemDialog.value && currentTab != ExerciseTabs.LOGS) {
+                    EntryDialog("Add ${currentTab.label}", "", KeyboardOptions(capitalization = currentTab.capitalization), { showNewItemDialog.value = false }) {
+                        showNewItemDialog.value = false
 
-                                if (!it.isEmpty()) {
-                                    scope.launch(Dispatchers.IO) {
-                                        when (currentTab) {
-                                            ExerciseTabs.TAGS -> {
-                                                AppDatabase.getDao().insertTag(Tag(0, data.id, it))
-                                                tags.value = AppDatabase.getDao().getExerciseTags(data.id)
+                        if (it.isNotEmpty()) {
+                            scope.launch(Dispatchers.IO) {
+                                when (currentTab) {
+                                    ExerciseTabs.TAGS -> {
+                                        AppDatabase.getDao().insertTag(Tag(0, data.id, it))
+                                        val newTags = AppDatabase.getDao().getExerciseTags(data.id)
+                                        withContext(Dispatchers.Main) {
+                                            tags.value = newTags
+                                            if (newTags.isNotEmpty()) {
+                                                tagsListState.animateScrollToItem(0)
                                             }
-                                            ExerciseTabs.NOTES -> {
-                                                AppDatabase.getDao().insertNote(Note(0, data.id, it))
-                                                notes.value = AppDatabase.getDao().getExerciseNotes(data.id)
-                                            }
-                                            else -> {}
                                         }
                                     }
+                                    ExerciseTabs.NOTES -> {
+                                        AppDatabase.getDao().insertNote(Note(0, data.id, it))
+                                        val newNotes = AppDatabase.getDao().getExerciseNotes(data.id)
+                                        withContext(Dispatchers.Main) {
+                                            notes.value = newNotes
+                                            if (newNotes.isNotEmpty()) {
+                                                notesListState.animateScrollToItem(0)
+                                            }
+                                        }
+                                    }
+                                    else -> {}
                                 }
                             }
                         }
@@ -168,7 +189,7 @@ fun ExercisePage(data: ExercisePageData) {
 }
 
 @Composable
-private fun ExerciseLogs(logs: MutableState<List<Log>>, scope: CoroutineScope) {
+private fun ExerciseLogs(logs: MutableState<List<Log>>, scope: CoroutineScope, listState: LazyListState) {
     val showEditLogDialog = remember { mutableStateOf<Pair<ExerciseLogData, Log>?>(null) }
     if (showEditLogDialog.value != null) {
         EntryDialog(
@@ -189,10 +210,14 @@ private fun ExerciseLogs(logs: MutableState<List<Log>>, scope: CoroutineScope) {
     LazyCardColumn(
         data = logs.value,
         key = { _, log -> log.id },
+        state = listState,
         onDelete = {
             scope.launch(Dispatchers.IO) {
                 AppDatabase.getDao().deleteLog(it)
-                logs.value = AppDatabase.getDao().getExerciseLogs(it.exerciseId)
+                val newLogs = AppDatabase.getDao().getExerciseLogs(it.exerciseId)
+                withContext(Dispatchers.Main) {
+                    logs.value = newLogs
+                }
             }
         }) {
         Column(modifier = Modifier.fillMaxWidth()) {
@@ -218,7 +243,7 @@ private fun ExerciseLogs(logs: MutableState<List<Log>>, scope: CoroutineScope) {
 }
 
 @Composable
-private fun ExerciseTags(tags: MutableState<List<Tag>>, scope: CoroutineScope) {
+private fun ExerciseTags(tags: MutableState<List<Tag>>, scope: CoroutineScope, listState: LazyListState) {
     val showEditLogDialog = remember { mutableStateOf<Tag?>(null) }
     if (showEditLogDialog.value != null) {
         EntryDialog(
@@ -229,7 +254,10 @@ private fun ExerciseTags(tags: MutableState<List<Tag>>, scope: CoroutineScope) {
         ) {
             scope.launch(Dispatchers.IO) {
                 AppDatabase.getDao().updateTag(showEditLogDialog.value!!.copy(tag = it))
-                tags.value = AppDatabase.getDao().getExerciseTags(showEditLogDialog.value!!.exerciseId)
+                val newTags = AppDatabase.getDao().getExerciseTags(showEditLogDialog.value!!.exerciseId)
+                withContext(Dispatchers.Main) {
+                    tags.value = newTags
+                }
                 showEditLogDialog.value = null
             }
         }
@@ -238,10 +266,14 @@ private fun ExerciseTags(tags: MutableState<List<Tag>>, scope: CoroutineScope) {
     LazyCardColumn(
         data = tags.value,
         key = { _, tag -> tag.id },
+        state = listState,
         onDelete = {
             scope.launch(Dispatchers.IO) {
                 AppDatabase.getDao().deleteTag(it)
-                tags.value = AppDatabase.getDao().getExerciseTags(it.exerciseId)
+                val newTags = AppDatabase.getDao().getExerciseTags(it.exerciseId)
+                withContext(Dispatchers.Main) {
+                    tags.value = newTags
+                }
             }
         },
         cardClick = { showEditLogDialog.value = it }
@@ -249,7 +281,7 @@ private fun ExerciseTags(tags: MutableState<List<Tag>>, scope: CoroutineScope) {
 }
 
 @Composable
-private fun ExerciseNotes(notes: MutableState<List<Note>>, scope: CoroutineScope) {
+private fun ExerciseNotes(notes: MutableState<List<Note>>, scope: CoroutineScope, listState: LazyListState) {
     val showEditLogDialog = remember { mutableStateOf<Note?>(null) }
     if (showEditLogDialog.value != null) {
         EntryDialog(
@@ -260,7 +292,10 @@ private fun ExerciseNotes(notes: MutableState<List<Note>>, scope: CoroutineScope
         ) {
             scope.launch(Dispatchers.IO) {
                 AppDatabase.getDao().updateNote(showEditLogDialog.value!!.copy(note = it))
-                notes.value = AppDatabase.getDao().getExerciseNotes(showEditLogDialog.value!!.exerciseId)
+                val newNotes = AppDatabase.getDao().getExerciseNotes(showEditLogDialog.value!!.exerciseId)
+                withContext(Dispatchers.Main) {
+                    notes.value = newNotes
+                }
                 showEditLogDialog.value = null
             }
         }
@@ -269,10 +304,14 @@ private fun ExerciseNotes(notes: MutableState<List<Note>>, scope: CoroutineScope
     LazyCardColumn(
         data = notes.value,
         key = { _, note -> note.id },
+        state = listState,
         onDelete = {
             scope.launch(Dispatchers.IO) {
                 AppDatabase.getDao().deleteNote(it)
-                notes.value = AppDatabase.getDao().getExerciseNotes(it.exerciseId)
+                val newNotes = AppDatabase.getDao().getExerciseNotes(it.exerciseId)
+                withContext(Dispatchers.Main) {
+                    notes.value = newNotes
+                }
             }
         },
         cardClick = { showEditLogDialog.value = it }
