@@ -155,6 +155,9 @@ interface Dao {
     """)
     suspend fun getExerciseLogs(exerciseId: Int) : List<Log>
 
+    @Query("DELETE FROM Log WHERE exerciseId = :exerciseId")
+    suspend fun deleteExerciseLogs(exerciseId: Int)
+
     @Query(""" 
         SELECT Note.*
         FROM Note

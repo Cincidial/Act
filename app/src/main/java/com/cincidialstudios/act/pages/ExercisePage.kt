@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Button
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
@@ -37,6 +38,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.cincidialstudios.act.R
+import com.cincidialstudios.act.controls.ConfirmationDialog
 import com.cincidialstudios.act.controls.EntryDialog
 import com.cincidialstudios.act.controls.ExerciseDataEntryField
 import com.cincidialstudios.act.controls.LazyCardColumn
@@ -76,6 +78,7 @@ fun ExercisePage(data: ExercisePageData) {
     var currentTab by rememberSaveable { mutableStateOf(ExerciseTabs.LOGS) }
     val showEditNameDialog = remember { mutableStateOf(false) }
     val showNewItemDialog = remember { mutableStateOf(false) }
+    val showClearLogsConfirmation = remember { mutableStateOf(false) }
     val exercise = remember { mutableStateOf(Exercise(0, "Loading")) }
     val tags = remember { mutableStateOf(listOf<Tag>()) }
     val logs = remember { mutableStateOf(listOf<Log>()) }
@@ -127,7 +130,20 @@ fun ExercisePage(data: ExercisePageData) {
             }
         ) { innerPadding ->
             Column(Modifier.padding(innerPadding)) {
-                Text(exercise.value.name, fontSize = 26.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().clickable { showEditNameDialog.value = true })
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        exercise.value.name,
+                        fontSize = 26.sp,
+                        modifier = Modifier.weight(1f, fill = false).clickable { showEditNameDialog.value = true }
+                    )
+                    Button(onClick = { showClearLogsConfirmation.value = true }) {
+                        Text("Clear Logs")
+                    }
+                }
 
                 if (showEditNameDialog.value) {
                     EntryDialog(
@@ -142,6 +158,23 @@ fun ExercisePage(data: ExercisePageData) {
                             showEditNameDialog.value = false
                         }
                     }
+                }
+
+                if (showClearLogsConfirmation.value) {
+                    ConfirmationDialog(
+                        "Clear all logs?",
+                        onDismissRequest = { showClearLogsConfirmation.value = false },
+                        onConfirmation = {
+                            showClearLogsConfirmation.value = false
+                            scope.launch(Dispatchers.IO) {
+                                AppDatabase.getDao().deleteExerciseLogs(data.id)
+                                val newLogs = AppDatabase.getDao().getExerciseLogs(data.id)
+                                withContext(Dispatchers.Main) {
+                                    logs.value = newLogs
+                                }
+                            }
+                        }
+                    )
                 }
 
                 when (currentTab) {
